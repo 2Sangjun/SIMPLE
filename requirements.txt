@@ -1,0 +1,14 @@
+# SIMPLE 이 쓰는 바깥 패키지. 핵심 (위) 은 합성 예시 (examples/run_synthetic.sh) 를 돌린 판.
+numpy>=1.26
+scipy>=1.13
+scikit-learn>=1.5
+requests>=2.32
+python-dotenv>=1.0
+statsmodels>=0.14        # axes.py (다층 · 검정)
+tokenizers>=0.19         # export_bodies.compose - 기사 글을 bge-m3 토큰 512 에서 자른다 (D01, 처음에 토크나이저를 내려받는다)
+kiwipiepy>=0.18          # 명사 뽑기 (쟁점 이름 말 · 명사 렌즈)
+
+# 선택 - 해당 단계를 돌릴 때만
+# umap-learn>=0.5          # layout.py (옛 기사 지형 좌표)
+# sentence-transformers>=3 # EMBED_LOCAL=1 (내 컴퓨터의 bge-m3, local_embed.py). 첫 실행에 모델 약 2 GB 를 내려받는다
+# torch · transformers     # 적대 · 무례 분류 학습 (hostile*.py · kmhas_*.py)

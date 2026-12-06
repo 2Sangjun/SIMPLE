@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-View 이슈 지수</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fffefb;--ink:#1c1c1a;--mid:#5b5a55;--soft:#a9a79f;--line:#e3e1da;--blue:#2a78d6;--org:#eb6834;--grey:#e6e4df}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Malgun Gothic",sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:22px 32px 56px}
+h1{font-size:23px;margin:0}
+.sub{color:var(--mid);font-size:14px}
+.tabs{display:flex;gap:6px;margin:14px 0 18px;flex-wrap:wrap}
+.tabs a{padding:7px 18px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--mid);text-decoration:none;font-size:15px}
+.tabs a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+select{font:inherit;font-size:14.5px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 26px;margin-bottom:26px}
+.card h2{font-size:19px;margin:0 0 6px}
+.card p{margin:6px 0 16px;color:var(--mid);font-size:14px;max-width:80ch}
+.tag{display:inline-block;font-size:13px;color:var(--mid);background:var(--grey);border-radius:10px;padding:1px 9px;margin-left:6px;vertical-align:middle}
+.row{display:grid;grid-template-columns:230px 1fr 180px;gap:24px;align-items:center;padding:18px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .nm{font-weight:700;font-size:16.5px}
+.row .ex{font-size:13px;color:var(--mid);font-weight:400;line-height:1.45}
+.val{font-size:14px;color:var(--mid)}.val b{color:var(--ink);font-size:19px}
+.cell{border-radius:6px;padding:9px 12px;font-size:14px;color:var(--mid)}
+.hatch{background:repeating-linear-gradient(45deg,#ecebe6 0 4px,#d9d7cf 4px 6px)}
+.pend{border:1.5px dashed var(--soft)}
+.leg{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mid);margin-top:10px}
+.leg i{display:inline-block;width:24px;height:12px;border-radius:3px;vertical-align:middle;margin-right:5px}
+.note{font-size:14.5px;color:var(--mid)}.note li{margin:3px 0}
+.line1{font-size:14px;color:var(--mid);padding:10px 0 0;border-top:1px solid var(--line)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:inherit;fill:var(--mid)}
+@media(max-width:700px){.row{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>Multi-View 이슈 지수</h1>
+<div class="sub" id="meta">불러오는 중...</div>
+<div class="tabs" id="tabs"></div>
+<div id="main"></div>
+<div class="card"><details><summary class="sub" style="font-weight:600;cursor:pointer">용어 풀이 · 읽을 때 알아둘 것</summary>
+<ul class="note">
+<li><b>이슈</b> = 사건 키워드가 제목에 든 기사의 모음 (16개). 소속은 제목 기준이고, 이름 옆 "묶음" (예: 9/21~10/6) 은 기사를 수집한 기간일 뿐 상위 주제가 아니다.</li>
+<li><b>갈래</b> = 한 이슈 안에서 내용이 비슷한 기사끼리 묶은 덩어리 (복잡도에서 쓴다).</li>
+<li><b>관점</b> = 참여도 · 이슈 생애 · 갈등 · 옹호와 비난 · 파급력 · 정서 · 요구 (④ 일곱 관점). 복잡도는 파급력 세부로, 보편성은 측정 불가로 폐기. <b>지표</b> = 관점을 숫자로 재는 구체적인 값 (한 관점에 지표가 여럿일 수 있다).</li>
+<li><b>이슈 전체 값</b> = 그 이슈의 모든 기사 · 댓글로 한 번에 잰 값. 시간 줄의 점선이고, 시간 구간 값들의 평균이 아니다. <b>순위</b> = 이슈 16개 중 순위 (큰 값이 1위). 비교할 이슈가 적어 순위는 거칠다.</li>
+<li><b>시간 구간</b> = 3시간마다 앞뒤 6시간 (12시간) 에 든 글로 잰 한 점. 글이 모자라면 24 · 48시간으로 넓힌다.</li>
+<li>값은 우리가 수집한 기사 · 댓글 전체로 잰 것이고 일부를 뽑은 추정이 아니다. 수집되지 않은 기사 · 댓글은 반영되지 않는다.</li>
+<li>갈등은 공감 · 비공감 반응만 본다. 지지도 · 보편성은 낱말 사전으로 센 값이라 글의 뜻을 이해한 판단이 아니고 틀릴 수 있다 - 시간 줄을 눌러 실제 댓글로 확인할 것.</li>
+<li>일곱 관점 값은 모두 <b>초벌</b>이다 (옹호와 비난은 κ .54 미통과) (확정 아님, 결론에 쓰지 않음).</li>
+</ul></details></div></div>
+<script>
+var D=null,Q=new URLSearchParams(location.search),V=(Q.get("v")||"land"),SEL=Q.get("i"),PSEL=Q.get("p")||"댓글 흐름",TM=Q.get("tm")||"cal",WSEL=+(Q.get("w")||12);
+var PAL=["#4e79a7","#f28e2b","#e15759","#76b7b2","#59a14f","#edc948","#b07aa1","#ff9da7","#9c755f","#8c8c8c"];
+function COL(k){var i=keys().indexOf(k);return PAL[(i<0?0:i)%PAL.length]}
+function go(v,i){V=v;if(i)SEL=i;var u="?v="+v+((v==="issue"||v==="sum")&&SEL?"&i="+encodeURIComponent(SEL):"")+(v==="view"&&TM!=="cal"?"&tm="+TM:"");history.pushState(0,"",u);render()}
+window.addEventListener("popstate",function(){var q=new URLSearchParams(location.search);V=q.get("v")||"land";SEL=q.get("i")||SEL;render()});
+var NS="http://www.w3.org/2000/svg";
+var PERS=[ // 이름, 값 키, 한 문장
+ ["참여도: 기사당 댓글","참여도","기사 한 건에 댓글이 얼마나 달렸나. 기사마다 댓글 수에 log(1 + 수) 를 취해 평균 낸 값 (댓글 많은 기사 하나가 값을 끌지 않게). 클수록 기사당 댓글이 많다."],
+ ["참여도: 댓글 흐름","댓글 흐름","시간당 댓글 수 (댓글을 단 시각 기준 구간별 값의 평균). 참여한 사람 수를 대신하는 값이다 - 한 사람이 여러 개 달 수 있다."],
+ ["참여도: 답글 이어짐","답글 이어짐","답글을 받은 댓글의 몫 (댓글을 단 시각 기준 구간의 평균)."],
+ ["참여도: 집중도","집중도","댓글을 가장 많이 쓴 위 10% 계정이 쓴 댓글 몫. 가린 ID 라 위로 기운다."],
+ ["참여도: 지속성","지속성","창 안 계정 중 서로 다른 기사 둘 이상에 댓글을 단 몫. 가린 ID 라 위로 기운다."],
+ ["갈등: 공감 방향","갈등 공감 방향","댓글에 달린 공감 · 비공감 수 전체의 방향 = (공감 − 비공감) ÷ (공감 + 비공감). +1 = 공감뿐, −1 = 비공감뿐, 0 = 반반 (반응 무게를 뒤집은 값 = 1 − 2 × 반응 무게)."],
+ ["갈등: 찬반 균형","갈등 찬반 균형","공감 수 합과 비공감 수 합이 비슷한 정도 = 1 − |공감 − 비공감| ÷ (공감 + 비공감). 1 = 정확히 반반, 0 = 한쪽뿐."],
+ ["갈등: 댓글 한 표","갈등 한 표","공감 · 비공감 합이 1 이상인 댓글 중, 비공감이 공감보다 많은 댓글의 비율. 클수록 독자가 반대한 댓글이 많다. (② 의 시간 줄은 시간순 기사 80건씩 묶어 계산)"],
+ ["갈등: 반응 무게","갈등 반응 무게","공감 수와 비공감 수를 전부 더했을 때 비공감이 차지하는 비율. 반응을 많이 받은 댓글이 더 크게 반영된다. 클수록 반대 반응이 많다."],
+ ["파급력: 주제 수","파급력 주제 수","이슈 기사들이 내용상 몇 개의 주제로 나뉘나. 기사 24건씩 뽑아 내용이 가까운 기사끼리 묶은 덩어리의 수 (10번 뽑은 평균). 탐색용 값."],
+ ["파급력: 기사 거리","파급력","기사 내용이 이슈 핵심 키워드에서 얼마나 멀리 퍼졌나 = (키워드에서 떨어진 정도) × (멀리 간 기사끼리 서로 흩어진 정도). 아무 뉴스 기사 두 건 사이 거리를 1로 놓고 잰다."],
+ ["파급력: 댓글 거리","댓글 거리","댓글 내용이 자기가 달린 기사 내용에서 얼마나 멀리 벗어났나 (글의 뜻을 숫자로 바꿔 거리를 잼). 1 = 아무 뉴스 기사가 서로 떨어진 만큼 멂. 클수록 기사 밖 이야기를 하는 댓글이 많다."],
+ ["복잡도: 댓글 쌍거리","복잡도 댓글 쌍거리","이슈 댓글들이 내용상 서로 얼마나 먼가. 댓글 150개 (20자 이상) 를 뽑아 자기 기사 방향을 뺀 뒤, 댓글 둘씩 짝지어 평균 거리 (10번 뽑은 평균). 클수록 독자 이야기가 제각각이다. 탐색용 값."],
+ ["복잡도: 갈래 이어짐","복잡도","이슈 안에서 내용이 서로 먼 갈래 (비슷한 기사끼리 묶은 덩어리) 가 여러 개이면서 같은 기사들로 이어진 정도. 한 이야기를 억지로 쪼갠 갈래는 작게 센다."],
+ ["보편성: 사회 전체 말","보편성 전체 말","댓글 중 사회 전체를 가리키는 말 (국민 · 우리 사회 · 대한민국 · 모두 …) 이 든 댓글의 비율. 낱말 사전으로 센 값이라 글의 뜻을 이해한 것은 아니다."],
+ ["보편성: 집단 말","보편성 집단 말","댓글 중 특정 집단 (세대 · 성별 · 지역 · 직업 · 계층 · 지지층) 을 가리키는 말이 든 댓글의 비율. 클수록 일부 집단의 일로 말하는 댓글이 많다. 낱말 사전으로 센 값."],
+ ["보편성: 집단 종류","보편성 집단 종류","집단 말이 든 댓글이 여섯 범주 (세대 · 성별 · 지역 · 직업 · 계층 · 지지층) 에 얼마나 고르게 퍼졌나 (실효 범주 수, 1 = 한 범주만 · 6 = 고르게). 낱말 사전으로 센 값."]];
+PERS=PERS.concat([["정서: 분노 몫","정서 분노","그날 댓글 중 1순위 감정이 분노인 몫 (KOTE 분류기, 초벌). 하루 단위."],["정서: 냉소/경멸 몫","정서 냉소/경멸","그날 댓글 중 1순위 감정이 냉소/경멸인 몫. 하루 단위."],["정서: 불안/걱정 몫","정서 불안/걱정","하루 단위 몫."],["정서: 실망/허탈 몫","정서 실망/허탈","하루 단위 몫."],["정서: 의심/불신 몫","정서 의심/불신","하루 단위 몫."],["정서: 응원/기대 몫","정서 응원/기대","하루 단위 몫."],["요구: 요구한 댓글 몫","요구 있음","그날 댓글 중 7 유형 중 하나를 요구한 몫 (문형 · 낱말 사전, 초벌). 하루 단위."],["갈등: 비공감 우세 댓글 몫 (하루)","갈등 비공감 우세","그날 반응 1 이상 댓글 중 비공감이 많은 댓글 몫. 하루 단위."]]);
+var MAINP=["참여도: 댓글 흐름","갈등: 찬반 균형","파급력: 주제 수","복잡도: 댓글 쌍거리","이슈 생애","보편성: 사회 전체 말"]; // 관점 화면에서 먼저 보이는 메인 지표 (나머지는 '세부 지표' 묶음)
+function E(t,a,x){var e=document.createElementNS(NS,t);for(var k in a||{})e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;return e}
+function H(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function f(v,d){return v==null?"-":v.toFixed(d==null?2:d)}
+function pc(v){return v==null||!isFinite(v)?"-":Math.round(v*100)+"%"}   // 12/06 정서 · 요구 몫 표시
+function keys(){if(!D||!D.issues)return [];var c=D.issues;return Object.keys(c).sort(function(a,b){var x=c[a].curve,y=c[b].curve;return x.days[0]<y.days[0]?-1:x.days[0]>y.days[0]?1:x.peak_day<y.peak_day?-1:x.peak_day>y.peak_day?1:0})} // 시계열 순서: 첫 기사 날 · 정점 날
+function ymd(ms){var d=new Date(ms);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+// 실제 날짜 가로축. 기사 없는 기간 (2일 넘게 빔) 은 줄여 묶음 사이에 틈만 둔다 (이슈 지형과 같은 규칙)
+function calAxis(days,L,R,W,gap){days=days.slice().sort().filter(function(d,i,a){return i==0||a[i-1]!==d});var seg=[],cur=null,prev=null,x0={},sid={};
+ days.forEach(function(d){var t=Date.parse(d+"T00:00");if(prev===null||t-prev>2*864e5){cur=[];seg.push(cur)}cur.push(d);prev=t});
+ var bw=(W-L-R-gap*(seg.length-1))/days.length,x=L;seg.forEach(function(sg,si){sg.x0=x;sg.forEach(function(d,i){x0[d]=x+i*bw;sid[d]=si});sg.x1=x+sg.length*bw;x=sg.x1+gap});
+ return {seg:seg,bw:bw,sid:function(ms){return sid[ymd(ms)]},X:function(ms){var d=ymd(ms);return x0[d]==null?null:x0[d]+bw*(ms-Date.parse(d+"T00:00"))/864e5}}}
+function md(s){return +s.slice(5,7)+"/"+ +s.slice(8,10)}
+function nice(m){var p=Math.pow(10,Math.floor(Math.log10(m))),r=m/p;return (r<=1?1:r<=2?2:r<=5?5:10)*p}
+function tabs(){if(V==="sum")V="issue";var T=[["land","① 이슈 생애"],["issue","② 이슈 하나 자세히"],["view","③ 관점 하나로 이슈끼리 견주기"]],b=document.getElementById("tabs");b.innerHTML="";
+ T.forEach(function(t){var a=H("a",t[0]===V?"on":"",t[1]);a.href="?v="+t[0];a.onclick=function(e){e.preventDefault();go(t[0])};b.appendChild(a)})}
+function issueSel(onch){var s=document.createElement("select"),g={};
+ keys().forEach(function(k){var c=D.issues[k].corpus||"";if(!g[c]){g[c]=document.createElement("optgroup");g[c].label=c;s.appendChild(g[c])}
+  var o=document.createElement("option");o.value=k;o.textContent=md(D.issues[k].curve.days[0])+" "+D.issues[k].label;if(k===SEL)o.selected=true;g[c].appendChild(o)});
+ s.onchange=function(){SEL=s.value;onch()};return s}
+function bars(days,vals,w,h,mx,col,pk){var pkc=null;var s=E("svg",{viewBox:"0 0 "+w+" "+h}),n=days.length,bw=(w-40)/n;
+ s.appendChild(E("line",{x1:34,x2:w,y1:h-18,y2:h-18,stroke:"#e3e1da"}));
+ s.appendChild(E("text",{x:30,y:12,"text-anchor":"end","font-size":12},mx));
+ days.forEach(function(d,i){var bh=(h-34)*vals[i]/mx,x=34+i*bw;
+  s.appendChild(E("rect",{x:x+1,y:h-18-bh,width:Math.max(bw-2,1),height:bh,fill:col}));if(d===pk)pkc=[x+bw/2,h-18-bh];
+  if(n<=16||i%Math.ceil(n/12)==0)s.appendChild(E("text",{x:x+bw/2,y:h-4,"text-anchor":"middle","font-size":12},md(d)))});
+ if(pkc)s.appendChild(E("circle",{cx:pkc[0],cy:pkc[1]-1,r:5,fill:col,stroke:"#fffefb","stroke-width":1.5}));return s}
+// 이슈 하나의 한 관점: 10 개 이슈 점 + 고른 이슈 구간
+function strip(p){var k,w=320,h=34,mx=0,s=E("svg",{viewBox:"0 0 "+w+" "+h});
+ keys().forEach(function(k){var c=D.issues[k].ci[p];if(c)mx=Math.max(mx,c[1])});mx=nice(mx);
+ s.appendChild(E("line",{x1:8,x2:w-8,y1:18,y2:18,stroke:"#e3e1da"}));
+ var X=function(v){return 8+(w-16)*v/mx};
+ keys().forEach(function(k){var v=D.issues[k].vals[p];if(v!=null&&k!==SEL)s.appendChild(E("circle",{cx:X(v),cy:18,r:3.5,fill:"#a9a79f"}))});
+ var r=D.issues[SEL],c=r.ci[p];
+ if(r.vals[p]!=null)s.appendChild(E("circle",{cx:X(r.vals[p]),cy:18,r:6,fill:COL(SEL)}));
+ s.appendChild(E("text",{x:8,y:32,"font-size":12},"0"));s.appendChild(E("text",{x:w-8,y:32,"text-anchor":"end","font-size":12},mx));return s}
+function legend0(){var d=H("div","leg");d.innerHTML='<span><i style="background:#4e79a7"></i>고른 이슈 (이슈 고유색)</span><span><i style="background:#a9a79f;width:10px;height:10px;border-radius:50%"></i>다른 이슈 9개</span><span><i class="hatch"></i>시간 변화 못 읽음</span><span><i class="pend" style="width:24px"></i>판정 전</span>';return d}
+var DAY=864e5,TIPN=null;
+function tipEl(){if(!TIPN){TIPN=H("div");TIPN.style.cssText="position:fixed;display:none;background:#1c1c1a;color:#fff;font-size:14px;padding:8px 12px;border-radius:7px;pointer-events:none;line-height:1.55;z-index:9";document.body.appendChild(TIPN)}return TIPN}
+function ts(iso){return Date.parse(iso+(iso.length<=10?"T00:00":""))}
+function dt(ms){var d=new Date(ms);return (d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+"시"}
+function TLAB(lab){return lab} // D120: 모든 줄이 공통 축 (갈등 한 표도 D118 값을 넓히는 시간 창으로)
+var SUBN={"댓글 흐름":"댓글 흐름","참여도":"기사당 댓글","답글 이어짐":"답글 이어짐","집중도":"위 10% 계정 몫","지속성":"여러 기사에 단 계정 몫","갈등 찬반 균형":"찬반 균형","갈등 공감 방향":"공감 ↔ 비공감","갈등 한 표":"댓글 한 표","파급력":"기사 거리","댓글 거리":"댓글 거리","복잡도":"복잡도 (세 값 합침)","기사 흐름":"기사 흐름","갈등 반응 무게":"반응 무게","갈등 댓글 맞붙음":"한 댓글 안 맞붙음","복잡도 고름":"갈래 고름","복잡도 다름":"갈래 다름","복잡도 이어짐":"갈래 이어짐","파급력 주제 수":"주제 수 (탐색)","복잡도 쌍거리":"기사 쌍거리 (탐색)","복잡도 댓글 쌍거리":"댓글 쌍거리 (탐색)","보편성 전체 말":"사회 전체 말 몫","보편성 집단 말":"집단 말 몫","보편성 집단 종류":"집단 종류 (실효 수)","지지도 부정 몫":"대상 언급 댓글 중 부정 몫"};
+var STAGE={"갈등":["맞섬만 · 적대 제외","독자 반응 (공감 · 비공감) 의 갈림만 잰 값이다. 집단을 깎아내리는 적대는 사전 · TF-IDF 로 시험했으나 사람 판정과 맞지 않아 (κ .35, 기준 .61) 넣지 않았다. 언어모델로 강화할 예정."],
+ "지지도":["사전 단계 · 사람 대조 미통과","감정 말 사전으로 센 값이다 (대상이 든 댓글의 어조). 사람이 단 라벨 47건과 맞춰 보니 사전 판정은 우연 수준이었다 (κ .04 ~ .09, 기준 .61) - 사람은 낱말 없이 맥락으로 입장을 읽는 경우가 많았다. 같은 47건에 언어모델은 κ .54 (낸 방향 19건 중 18건 맞음) 로 훨씬 가까웠다. 방향을 믿을 수 없으니 지지율처럼 읽지 말 것. 언어모델 판정으로 바꿀 예정."],
+ "보편성":["사전 단계","낱말 사전으로 센 값이다 ('국민' · 집단 이름이 있는지). 글의 뜻을 읽은 것이 아니고 사람 판정과 대조하기 전이다. 언어모델로 강화할 예정."]};
+function STG(lab){var g=lab.indexOf("갈등")==0?"갈등":lab.indexOf("보편성")==0?"보편성":lab.indexOf("지지도")==0?"지지도":null;return g?STAGE[g]:null}
+function stageTag(st){var e=H("span","",st[0]);e.style.cssText="font-size:12px;font-weight:600;color:#a35a00;border:1px solid #e0b36a;background:#fff6e6;border-radius:4px;padding:1px 7px;margin-left:8px;white-space:nowrap";e.title=st[1];return e}
+var NOLINE={"복잡도 쌍거리":1}; // 이슈 전체 값만 (시간 줄 없음)
+var NOISY={"보편성 집단 말":1,"보편성 집단 종류":1,"집중도":1,"지속성":1,"갈등 찬반 균형":1,"갈등 공감 방향":1,"갈등 한 표":1,"갈등 반응 무게":1,"갈등 댓글 맞붙음":1,"댓글 거리":1}; // 12/02: 시간 신호 R_t 중앙 .37~.56 (이슈 16 개 중 .70 이상 1~6 개) - 줄 아래에 주의 문구 (회색 처리는 D122 대로 안 함)
+function GREY(lab){return false} // D122: 수집된 기사 · 댓글 전체의 값을 그대로 보임 - R_t 로 회색 처리 안 함
+function PV(k,lab){var T=tl(k,lab);return T&&T.pv!=null?T.pv:D.issues[k].vals[lab]}
+function WTX(lab){return "구간 12시간, 기사 (또는 댓글 단 기사) 가 5건 미만이면 24 · 48시간으로 넓힘"}
+function tl(k,lab){var T=D.issue_time&&D.issue_time[k],r=T&&T[TLAB(lab)];if(r&&WSEL!==12&&r.alt&&r.alt[WSEL])return Object.assign({},r,r.alt[WSEL]);return r} // 창 선택: 12h 가 기본, 24 · 48h 는 alt 에 따로 계산해 둔 줄
+function WBAR(){var b=H("div","bar");b.style.margin="8px 0 4px";b.appendChild(H("b","","시간 창"));[12,24].forEach(function(w){var x=H("button","",w+"시간");x.style.cssText="margin-left:6px;padding:3px 10px;border:1px solid #c9c7bf;border-radius:5px;cursor:pointer;background:"+(WSEL===w?"#1c1c1a;color:#fff":"#fffefb");x.onclick=function(){WSEL=w;var q=new URLSearchParams(location.search);q.set("w",w);history.replaceState(0,"","?"+q);render()};b.appendChild(x)});
+ var n=H("span","","  값 하나를 재는 데 쓰는 앞뒤 시간 폭. 짧을수록 시간 변화가 촘촘하고 값이 더 흔들린다 (글이 모자라면 자동으로 넓힘). 주제 수는 기사 24건으로 재서 창을 고르지 않는다.");n.style.cssText="margin-left:10px;font-size:13px;color:#5b5a55";b.appendChild(n);return b}
+// 이슈 하나의 시간 한 줄 (모든 줄이 같은 x 눈금 t0..t1)
+var TW=1120,TL=60,TR=12;
+function LMID(t){var m=Date.parse(ymd(t)+"T00:00");return m<t?m+DAY:m} // 이 컴퓨터 시각의 자정 (UTC 자정이 아님)
+function rowSvg(h,t0,t1){var s=E("svg",{viewBox:"0 0 "+TW+" "+h});var X=function(t){return TL+(TW-TL-TR)*(t-t0)/(t1-t0)};
+ for(var t=LMID(t0);t<t1;t+=DAY)s.appendChild(E("line",{x1:X(t),x2:X(t),y1:0,y2:h-16,stroke:"#f0eee8"}));
+ s.appendChild(E("line",{x1:TL,x2:TW-TR,y1:h-16,y2:h-16,stroke:"#e3e1da"}));return [s,X]}
+function axisTicks(s,X,t0,t1,h){var n=Math.round((t1-t0)/DAY),st=Math.max(1,Math.ceil(n/10));for(var t=LMID(t0),i=0;t<t1;t+=DAY,i++)if(i%st==0){var d=new Date(t);s.appendChild(E("text",{x:X(t),y:h-3,"text-anchor":"middle","font-size":12},(d.getMonth()+1)+"/"+d.getDate()))}}
+// 이슈 화면 해석 돕기: 물음 · 읽는 단위 · 높은 · 낮은 때 표시 · 한 줄 읽기 · 같은 시각 맞춰 보기
+var PQ={"복잡도 댓글 쌍거리":["독자 이야기가 얼마나 제각각인가","높으면 댓글끼리 내용이 서로 멀다 (한 기사 얘기에서 벗어나 여러 이야기가 섞임). 기사 방향 성분을 빼고 재서 기사가 한 방향이라 가깝게 나오는 효과를 걷어냈다"],"보편성 집단 말":["얼마나 특정 집단의 일로 말하나","높으면 세대 · 성별 · 지역 · 직업 · 계층 · 지지층 같은 집단 이름이 든 댓글이 많은 때 (일부 집단의 일로 읽힘). 낱말 사전"],"보편성 집단 종류":["어느 집단들을 말하나 — 한 범주인가 여러 범주인가","높으면 여러 범주의 집단이 고르게 말해진 때 (사회 여러 집단에 걸친 일), 1 이면 한 범주 집단만. 집단 말이 든 댓글 10 개 미만이면 값 없음"],"답글 이어짐":["댓글이 서로 얼마나 이어지나","높으면 답글을 받은 댓글이 많은 때 (대화가 오가는 때). 낮으면 각자 한마디씩 남기고 가는 때"],"집중도":["소수 계정이 얼마나 댓글을 차지하나","높으면 위 10% 계정이 댓글 대부분을 쓴 때. 가린 ID 가 앞 4자뿐이라 서로 다른 사람이 합쳐져 실제보다 높게 나온다"],"지속성":["같은 사람들이 여러 기사에 오가나","높으면 창 안 계정 중 기사 둘 이상에 댓글을 단 계정이 많은 때. 가린 ID 라 실제보다 높게 나온다"],"기사 흐름":["기사가 얼마나 쏟아졌나","높으면 그 무렵 기사가 많이 나온 때 (① 의 하루 기사 수와 같은 신호를 시간 구간으로 본 것)"],"갈등 댓글 맞붙음":["한 댓글에서 찬반이 얼마나 맞붙었나","높으면 같은 댓글에 공감과 비공감이 함께 몰린 때 (댓글마다 찬반이 갈림), 낮으면 댓글마다 한쪽으로 쏠린 때"],"댓글 흐름":["독자가 지금 얼마나 댓글을 달고 있나","댓글 작성 시각 기준 - 기사가 뜸해도 댓글이 이어지면 값이 있다"],"참여도":["기사마다 댓글이 얼마나 달렸나","높으면 독자가 많이 끼어든 때"],
+ "갈등 공감 방향":["독자 반응이 공감 쪽인가 비공감 쪽인가","+1 에 가까우면 공감이 압도, −1 에 가까우면 비공감이 압도, 0 이면 반반. 위 선 = 공감 쪽, 아래 선 = 비공감 쪽"],
+ "갈등 찬반 균형":["찬반이 얼마나 팽팽한가","높으면 공감과 비공감이 비슷하게 쌓인 때 (1 = 반반), 낮으면 한쪽으로 쏠린 때. 네이버는 비공감이 늘 소수라 이 값 = 비공감 몫의 2배 (반응 무게와 같은 정보, 순위도 같다). 어느 쪽으로 쏠렸는지는 공감 방향 줄에서 본다"],
+ "갈등 한 표":["댓글끼리 얼마나 맞섰나","높으면 비공감이 이긴 댓글이 많은 때 = 독자끼리 반대"],
+ "갈등 반응 무게":["반응 많이 받은 댓글에서 비공감 몫","높으면 눈에 띄는 댓글이 반대를 받은 때"],
+ "댓글 거리":["댓글이 기사 내용에서 얼마나 벗어났나","높으면 댓글이 기사 밖 이야기 (다른 쟁점 · 정치 일반) 로 간 때. 1 = 아무 뉴스 기사만큼 멂"],"파급력 주제 수":["이야기가 몇 갈래 주제로 번졌나","높으면 기사가 뜻으로 여러 주제로 갈라진 때 (낱말 겹침이 아니라 임베딩 거리로 묶음)"],"파급력":["사건 밖 이야기로 얼마나 번졌나","높으면 핵심 사건에서 먼 기사 (배경 · 파생 쟁점) 가 많은 때"],
+ "복잡도":["서로 다른 이야기가 얼마나 뒤섞였나","높으면 내용이 먼 갈래들이 같은 기사들로 이어진 때"]};
+function PCT(lab){if(DAILY[lab])return true;if(lab==="보편성 집단 종류"||lab==="갈등 공감 방향")return false;return lab==="답글 이어짐"||lab==="집중도"||lab==="지속성"||lab.indexOf("갈등")==0||lab.indexOf("보편성")==0||lab.indexOf("지지도")==0}
+function fN(x){return x<10?String(Math.round(x*10)/10):String(Math.round(x))}
+function UN(lab,v){if(v==null)return "-";if(lab==="갈등 공감 방향")return SGN(v);if(lab==="보편성 집단 종류")return f(v,1)+"개 범주";if(lab==="파급력 주제 수")return f(v,1)+"개 주제";if(lab==="댓글 거리")return "아무 뉴스 기사 거리의 "+f(v,2)+"배";if(lab==="기사 흐름")return "시간당 기사 "+fN(Math.exp(v)-1)+"개";if(lab==="참여도")return "기사당 댓글 "+fN(Math.exp(v)-1)+"개";if(lab==="댓글 흐름")return "시간당 댓글 "+fN(Math.exp(v)-1)+"개";if(PCT(lab))return Math.round(v*100)+"%";return f(v,3)}
+function SGN(v){return (v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(2)}
+function UNS(lab,v){if(lab==="갈등 공감 방향")return SGN(v);if(lab==="참여도"||lab==="댓글 흐름"||lab==="기사 흐름")return fN(Math.exp(v)-1)+"개";if(PCT(lab)){var q=v*100;return (Math.abs(q-Math.round(q))<.05?Math.round(q):q.toFixed(1))+"%"}return f(v,2)}
+function DIFF(lab,v,pv){if(pv==null||v==null)return "";if(PCT(lab)){var d=Math.round((v-pv)*100);return "이슈 전체 값보다 "+(d>=0?"+":"")+d+"%p"}
+ var r=lab==="참여도"||lab==="기사 흐름"?(Math.exp(v)-1)/Math.max(Math.exp(pv)-1,1e-9):v/pv;return "이슈 전체 값의 "+r.toFixed(r<10?1:0)+"배"}
+function near(pts,t){var b=null,bd=1e18;pts.forEach(function(p){var d=Math.abs(ts(p.t)-t);if(d<bd){bd=d;b=p}});return b}
+function readLine(lab,pts,pv,pkd){if(pts.length<3)return "창이 "+pts.length+"개뿐이라 흐름은 읽지 않는다.";
+ var mx=pts[0],mn=pts[0];pts.forEach(function(p){if(p.v>mx.v)mx=p;if(p.v<mn.v)mn=p});var n=Math.max(1,Math.floor(pts.length/3)),av=function(a){return a.reduce(function(s,p){return s+p.v},0)/a.length};
+ var A=av(pts.slice(0,n)),B=av(pts.slice(-n)),hw=pts.reduce(function(s,p){return s+(p.hi-p.lo)/2},0)/pts.length;
+ var tr="끝 무렵이 처음보다 "+(B>A?"높다":"낮다")+" ("+UNS(lab,A)+" → "+UNS(lab,B)+").";
+ var pd=Math.round((ts(mx.t)-ts(pkd+"T12:00"))/DAY),pw=Math.abs(pd)<1?"관심 정점 날 ("+md(pkd)+") 무렵":"관심 정점 날 ("+md(pkd)+") "+Math.abs(pd)+"일 "+(pd<0?"전":"뒤");
+ return "가장 높을 때 <b>"+dt(ts(mx.t))+"</b> ("+UN(lab,mx.v)+(pv!=null?", "+DIFF(lab,mx.v,pv):"")+") - "+pw+(mx.tt&&mx.tt.length?" · 그때 댓글 많은 기사 「"+mx.tt[0]+"」":"")+". 가장 낮을 때 "+dt(ts(mn.t))+" ("+UN(lab,mn.v)+"). "+tr}
+// D136 면 띠: 줄 밑에 창마다 기사 (댓글 줄은 댓글) 가 어느 섹션 기사였나 - 색 몫 (섹션 = 네이버가 기사에 붙인 것, 기사 페이지에서 받음)
+var SECC=["#3b6fa8","#d29a2a","#5a9a6b","#9b6fb0","#2aa5a5","#c1666b","#7a7a72","#e08fb0","#8a8f3c","#b8b6ae"],COMT={"갈등 공감 방향":1,"복잡도 댓글 쌍거리":1,"댓글 흐름":1,"답글 이어짐":1,"집중도":1,"지속성":1,"갈등 찬반 균형":1,"갈등 한 표":1,"갈등 반응 무게":1,"갈등 댓글 맞붙음":1,"댓글 거리":1};
+function secBand(k,lab,t0,t1){var I=D.issue_time&&D.issue_time[k],S=I&&I._section;if(!S)return null;var kind=COMT[lab]?"com":"art",P=S[kind];if(!P||!P.length)return null;
+ var o=rowSvg(24,t0,t1),s=o[0],X=o[1];s.setAttribute("viewBox","0 0 "+TW+" 24");s.style.height="24px";var half=(X(t0+3*36e5)-X(t0))/2;
+ P.forEach(function(p){var tot=p.n.reduce(function(a,b){return a+b},0);if(!tot)return;var x=X(ts(p.t))-half,w=half*2+.5,y=0;
+  p.n.forEach(function(c,i){if(!c)return;var hh=16*c/tot,r=E("rect",{x:x,y:y,width:w,height:hh,fill:SECC[i]});r.appendChild(E("title",{},dt(ts(p.t))+" 창 "+p.W+"시간 · "+S.cats[i]+" "+c+(kind==="com"?"개 댓글":"건 기사")+" ("+Math.round(100*c/tot)+"%)"));s.appendChild(r);y+=hh})});
+ return s}
+function MEDREF(lab){return lab==="파급력"||lab.indexOf("지지도: ")==0} // 이슈 전체를 한 번에 잰 값은 구간 (12시간 · 넓힌 창) 값과 같은 양이 아님 (파급력: 전체는 시기 사이 차이까지 섞여 더 큼 · 지지도: 댓글 많은 날 쪽으로 쏠림) -> 점선은 구간 값 중앙값
+function refV(k,lab,pts){return MEDREF(lab)?null:PV(k,lab)} // 점선 = 이슈 전체 값은 구간 값과 같은 양일 때만 그림 (파급력 · 지지도는 다른 양이라 그리지 않고 오른쪽 칸 숫자로만 보임)
+function YU(lab){if(DAILY[lab])return "그날 댓글 중 몫 (하루 값)";if(lab==="댓글 흐름")return "시간당 댓글 수";if(lab==="참여도")return "기사 1건당 댓글 수";if(lab==="기사 흐름")return "시간당 기사 수";if(lab==="갈등 공감 방향")return "방향 (+1 공감 ↔ −1 비공감)";if(lab==="보편성 집단 종류")return "집단 범주 수 (1~6)";if(lab==="파급력 주제 수")return "주제 수 (개)";if(lab==="댓글 거리")return "기사 거리의 배수 (1 = 아무 뉴스)";if(PCT(lab))return "비율 (%)";return "거리 · 정도 (값이 클수록 큼)"}
+// 값에 기여한 글 (메인 지수만): 지수마다 기준이 다름. 서랍 (열어보기) 의 기본 순서 · 마우스 올릴 때 3건이 같은 기준
+function CT(lab,b){if(lab==="댓글 흐름")return {kind:"art",sort:"wc",L:"이 구간에 댓글이 많이 달린 기사"};
+ if(lab==="갈등 찬반 균형")return {kind:"com",sort:"react",L:"공감 · 비공감 반응을 많이 받은 댓글 (반응 많은 순)"};
+ if(lab==="보편성 전체 말")return {kind:"com",sort:"all",L:"사회 전체 말이 든 댓글 (반응 많은 순)"};
+ if(lab.indexOf("지지도: ")==0)return {kind:"com",sort:"dirs",tg:lab.slice(5),L:"대상을 언급하고 긍정 · 부정 말이 든 댓글 (반응 많은 순, 사전 판정)"};
+ return null}
+function CTB(sp,d){var h="<div style='margin-top:5px;padding-top:5px;border-top:1px solid #555;opacity:.92'>이 값에 기여한 글 · "+sp.L+"<br>";
+ if(!d)return h+"<span style='opacity:.6'>불러오는 중...</span></div>";if(d.error||!d.items||!d.items.length)return h+"<span style='opacity:.6'>보여 줄 글 없음</span></div>";
+ return h+d.items.slice(0,3).map(function(it){var x=sp.kind==="art"?it.ti+" (구간 댓글 "+it.nc+"개)":it.x.slice(0,70)+(it.x.length>70?"…":"")+" (공감 "+it.l+" · 비공감 "+it.d+")";return "· "+x.replace(/</g,"&lt;")}).join("<br>")+"</div>"}
+var MAINS={"댓글 흐름":1,"갈등 찬반 균형":1,"파급력 주제 수":1,"보편성 전체 말":1,"복잡도 댓글 쌍거리":1}; // 관점마다 메인 줄 (12/03): 나머지 세부 지표는 화면에서 끔 (코드 · 값은 그대로)
+function NEEDTX(lab){ // 값이 나오는 조건 (코드의 fval 기준): 그 시간 창 안에 아래가 있어야 값이 정의됨
+ if(lab==="댓글 흐름")return "조건 없음 - 댓글 개수 ÷ 창 폭 (댓글이 없으면 0 도 값)";
+ if(lab==="기사 흐름")return "조건 없음 - 기사 개수 ÷ 창 폭 (기사가 없으면 0 도 값)";
+ if(lab==="참여도")return "기사 1건 이상 (기사당 댓글의 평균)";
+ if(lab==="갈등 공감 방향"||lab==="갈등 반응 무게"||lab==="갈등 찬반 균형"||lab==="갈등 댓글 맞붙음")return "공감 + 비공감 반응 합계 1 이상 (댓글이 달렸어도 반응이 0이면 값 없음)";
+ if(lab==="갈등 한 표")return "반응 (공감 + 비공감) 이 1 이상 달린 댓글 1개 이상";
+ if(lab==="파급력 주제 수")return "시각이 가까운 기사 24건 (24건을 채우는 데 걸린 시간이 창 폭이라 칸마다 다름)";
+ if(lab==="파급력")return "기사 2건 이상 (기사 사이 거리를 재므로)";
+ if(lab==="복잡도 댓글 쌍거리")return "댓글 2개 이상 (20자 이상 · 최상위 댓글 · 임베딩 있는 것만. 댓글 사이 거리를 재므로)";
+ if(lab==="보편성 전체 말")return "댓글 1개 이상 (분모 = 창 안 댓글 수)";
+ if(lab==="보편성 집단 말")return "댓글 1개 이상";
+ if(lab==="보편성 집단 종류")return "집단 말이 든 댓글 1개 이상";
+ if(lab.indexOf("지지도: ")==0)return "그 대상을 언급하고 긍정 · 부정 방향이 있는 댓글 1개 이상 (분모 = 그 댓글 수)";
+ if(lab==="답글 이어짐")return "댓글 1개 이상";
+ if(lab==="집중도"||lab==="지속성")return "가린 ID 가 있는 댓글 10개 이상 (D141 에서 정한 값)";
+ return ""}
+var LGS={};function LEGEND(sv,lab,col){if(sv._daily){var dd=H("div","");dd.style.cssText="margin:2px 0 10px "+(TL/TW*100)+"%;font-size:12.5px;color:#5b5a55";dd.textContent="하루 단위 값 (그날 댓글 "+MINN+"개 이상인 날만). 선이 끊긴 곳 = 댓글이 모자란 날.";return dd}var G=sv._lg||{},it=[];
+ var sw=function(css){return "<span style='display:inline-block;vertical-align:middle;margin-right:5px;"+css+"'></span>"};
+ it.push([sw("width:20px;border-top:2.5px solid "+col),"진한 선","그 시각 앞뒤 "+WSEL+"시간에 든 글로 잰 값."]);
+ if(G.band)it.push([sw("width:20px;height:9px;background:"+col+";opacity:.3"),"옅은 띠","이슈 안 글을 중복을 허용해 다시 뽑아 값을 100번 다시 계산했을 때 중간 95%가 든 범위 (이슈 간 비교의 띠와 같은 방식). 넓을수록 글 몇 개에 값이 크게 좌우된다는 뜻이니 오르내림을 크게 읽지 말 것."]);
+ if(G.wide)it.push([sw("width:20px;border-top:2px dashed "+col+";opacity:.75"),"흐린 · 점선",WSEL+"시간 안에 글이 모자라 더 넓은 창으로 잰 값 (흐릴수록 넓음). 그 시각만의 값이 아니라 앞뒤 날짜가 섞였으니 참고로만 읽을 것."]);
+ if(G.hollow)it.push([sw("width:8px;height:8px;border-radius:50%;border:1.5px solid "+col),"속 빈 점","구간 안 갈래가 하나뿐이라 값을 0 으로 둔 곳."]);
+ var d=H("div","");d.style.cssText="margin:2px 0 10px "+(TL/TW*100)+"%;font-size:12.5px;color:#5b5a55;line-height:1.55";
+ var nw=it.filter(function(x){return !LGS[x[1]]}),old=it.filter(function(x){return LGS[x[1]]});nw.forEach(function(x){LGS[x[1]]=1});
+ d.innerHTML=nw.map(function(x){return "<div style='margin-top:2px'>"+x[0]+"<b style='color:#3d3c38'>"+x[1]+"</b> - "+x[2]+"</div>"}).join("")+"<div style='margin-top:2px'>"+old.map(function(x){return "<span style='margin-right:12px;white-space:nowrap' title='"+gEsc(x[2])+"'>"+x[0]+x[1]+"</span>"}).join("")+(NEEDTX(lab)?"<span style='border-bottom:1px dotted #8a877c;cursor:help' title='"+gEsc("그 창 안에 "+NEEDTX(lab)+". 못 채운 칸은 창을 넓혀 다시 잰다.")+"'>ⓘ 값이 나오려면</span>":"")+"</div>";return d}
+function lineRow(k,lab,t0,t1,col,grey,pkd,HV){var T=tl(k,lab),pts=T&&T.pts;if(!pts||!pts.length)return null;var h=200,o=rowSvg(h,t0,t1),s=o[0],X=o[1],LG={};
+ // 세로 범위 = 선 값 자체 (95% 띠는 범위에 넣지 않고 잘라 그림) -> 변화가 줄 높이를 다 씀
+ var pv=refV(k,lab,pts),lo=Math.min.apply(0,pts.map(function(p){return p.v})),hi=Math.max.apply(0,pts.map(function(p){return p.v})),RW=T.raw;
+ if(RW&&RW.v.length){var sv0=RW.v.slice().sort(function(a,b){return a-b});lo=Math.min(lo,sv0[Math.floor(sv0.length*.03)]);hi=Math.max(hi,sv0[Math.floor(sv0.length*.97)])} // 기사 점 (D127): 위 · 아래 3% 는 범위 밖
+ var pvOut=0;if(0&&pv!=null){var sp=(hi-lo)||Math.abs(hi)*.1||.01;if(pv>hi+sp*1.5)pvOut=1;else if(pv<lo-sp*1.5)pvOut=-1;else{lo=Math.min(lo,pv);hi=Math.max(hi,pv)}} // 이슈 전체 값이 구간 값 범위에서 너무 멀면 (예: 파급력) 범위에 넣지 않고 가장자리에 붙임 -> 선이 줄 높이를 씀
+ var pad=(hi-lo)*.1||Math.abs(hi)*.05||.01;lo-=pad;hi+=pad;var Y=function(v){return h-20-(h-30)*(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)};
+ var c=grey?"#8a8880":col,yt=yTicks(lo,hi);if(lab==="참여도"||lab==="댓글 흐름"||lab==="기사 흐름"){var a0=Math.exp(lo)-1,a1=Math.exp(hi)-1,ca=[0,.5,1,2,3,5,7,10,15,20,30,50,70,100,150,200,300,500,700,1000,1500,2000,3000,5000].filter(function(x){return x>=a0&&x<=a1});while(ca.length>5)ca=ca.filter(function(x,i){return i%2==0});yt={a:ca.map(function(x){return Math.log1p(x)})}} // log 눈금: 댓글 수가 둥근 값
+ yt.a.forEach(function(v){s.appendChild(E("line",{x1:TL,x2:TW-TR,y1:Y(v),y2:Y(v),stroke:"#ebe9e2"}));s.appendChild(E("text",{x:TL-4,y:Y(v)+3,"text-anchor":"end","font-size":12,style:"fill:#5b5a55"},UNS(lab,v)))});
+ s.appendChild(E("text",{x:TL+4,y:11,"font-size":12,style:"fill:#3d3c38;paint-order:stroke;stroke:#fffefb;stroke-width:3px;font-weight:600"},"↑ "+YU(lab)));
+ var GP=(T.gapH||4)*36e5,runs=[],cr=null;pts.forEach(function(p){if(!cr||ts(p.t)-ts(cr[cr.length-1].t)>GP){cr=[];runs.push(cr)}cr.push(p)}); // 창 폭보다 긴 빈 시간은 선을 끊음 (값 없는 때를 이어 그리지 않음)
+ pts.forEach(function(p){if(p.one)s.appendChild(E("circle",{cx:X(ts(p.t)),cy:Y(p.v),r:2.8,fill:"#fffefb",stroke:c,"stroke-width":1.1}))}); // D122: 창마다 값 점 (수집된 기사 · 댓글 전체의 값)
+ if(0&&pv!=null){LG.dash=1;s.appendChild(E("line",{x1:TL,x2:TW-TR,y1:Y(pv),y2:Y(pv),stroke:c,"stroke-dasharray":"4 3",opacity:.7}));s.appendChild(E("text",{x:TW-TR-2,y:Y(pv)-3,"text-anchor":"end","font-size":12,style:"fill:"+c+";paint-order:stroke;stroke:#fffefb;stroke-width:3px"},(pvOut?(pvOut>0?"↑ ":"↓ ")+"이슈 전체 값 "+UNS(lab,pv)+" (눈금 밖)":(MEDREF(lab)?"구간 값 중앙 ":"이슈 전체 값 ")+UNS(lab,pv))))}
+ runs.forEach(function(rn){if(0&&rn.length>1&&rn[0].lo!=null&&rn.some(function(p){return p.hi>p.lo})){LG.band=1;s.appendChild(E("polygon",{points:rn.map(function(p){return X(ts(p.t))+","+Y(p.hi)}).concat(rn.slice().reverse().map(function(p){return X(ts(p.t))+","+Y(p.lo)})).join(" "),fill:c,opacity:.15}))}}); // 띠 = 다시 뽑기 100 번 중간 95% (이슈 간 비교와 같은 방식)
+ runs.forEach(function(rn){if(rn.length<2){s.appendChild(E("circle",{cx:X(ts(rn[0].t)),cy:Y(rn[0].v),r:2.5,fill:c}));return}
+  for(var q=1;q<rn.length;q++){var a=rn[q-1],b=rn[q],w=Math.max(a.W||12,b.W||12),thin=w>WSEL;if(thin)LG.wide=1;s.appendChild(E("line",{x1:X(ts(a.t)),y1:Y(a.v),x2:X(ts(b.t)),y2:Y(b.v),stroke:c,"stroke-width":thin?2:2.4,"stroke-opacity":w>Math.max(48,WSEL)?.7:w>WSEL?.8:1,"stroke-dasharray":w>Math.max(48,WSEL)?"5 3":"none"}))}}); // 선 진하기 = 값을 잰 창 폭 (12h 진함 · 24~48h 흐림 · 그 이상 점선)
+ LG.hollow=pts.some(function(p){return p.one});
+ var cur=E("line",{x1:0,x2:0,y1:0,y2:h-16,stroke:"#1c1c1a",opacity:0}),dot=E("circle",{r:4,fill:c,opacity:0}),pin=E("rect",{x:0,y:0,width:0,height:h-16,fill:"#c0553b",opacity:0});s.insertBefore(pin,s.firstChild.nextSibling);s.appendChild(cur);s.appendChild(dot);
+ HV.rows.push({lab:lab,pts:pts,pv:pv,grey:grey,T:T,pinAt:function(w){if(!w){pin.setAttribute("opacity",0);return}var x0=X(w.a),x1=X(w.b);pin.setAttribute("x",x0);pin.setAttribute("width",Math.max(x1-x0,2));pin.setAttribute("opacity",.16)},show:function(t){if(t==null){cur.setAttribute("opacity",0);dot.setAttribute("opacity",0);return null}var b=near(pts,t);if(Math.abs(ts(b.t)-t)>(T.W||24)*36e5){cur.setAttribute("opacity",0);dot.setAttribute("opacity",0);return null}
+  var x=X(ts(b.t));cur.setAttribute("x1",x);cur.setAttribute("x2",x);cur.setAttribute("opacity",.35);dot.setAttribute("cx",x);dot.setAttribute("cy",Y(b.v));dot.setAttribute("opacity",1);return b}});
+ HV.bind(s,X,lab);s._lg=LG;s._daily=T.daily;return s}
+// 이슈 화면 (D120): 관점 넷 아래 세부 지표. 모든 줄 = 같은 가로축 (이슈가 살아 있던 때 전체, 창은 12h 에서 모자라면 24 · 48h 로 넓힘). 이슈 생애 (하루 기사 수) 는 이슈끼리 견주는 그림이라 지형 화면에만.
+var GROUPS=[["참여도","독자가 기사와 댓글을 얼마나 많이 남겼나",[["댓글 흐름","3시간마다, 앞뒤 6시간에 달린 댓글 수 ÷ 시간. 기여 글 = 그때 댓글이 많이 달린 기사"],["참여도","기사 한 건당 댓글 수 (기사가 나온 시각 기준). 옅은 점 = 기사 한 건"],["기사 흐름","시간당 기사 수 (기사가 나온 시각 기준). 옅은 점 = 기사 한 건"],["답글 이어짐","답글을 받은 댓글의 몫 (댓글을 단 시각 기준 구간)"],["집중도","댓글을 가장 많이 쓴 위 10% 계정이 쓴 댓글 몫. 가린 ID 라 위로 기움 (댓글을 단 시각 기준 구간)"],["지속성","창 안 계정 중 서로 다른 기사 둘 이상에 댓글을 단 몫. 가린 ID 라 위로 기움 (댓글을 단 시각 기준 구간)"]]],
+ ["갈등","독자 반응 (공감 · 비공감) 이 얼마나 갈렸나",[["갈등 찬반 균형","공감 수 합과 비공감 수 합이 비슷한 정도 = 1 − |공감 − 비공감| ÷ (공감 + 비공감). 1 = 정확히 반반, 0 = 한쪽뿐 (댓글을 단 시각 기준 구간). 비공감이 늘 소수라 반응 무게의 2배와 같은 정보"],["갈등 공감 방향","(공감 − 비공감) ÷ (공감 + 비공감). +1 공감 쪽 · 0 반반 · −1 비공감 쪽. 기여 글 = 이긴 쪽 반응이 큰 댓글"],["갈등 한 표","공감 · 비공감 합이 1 이상인 댓글 중 비공감이 공감보다 많은 댓글의 비율 (댓글을 단 시각 기준 구간)"],["갈등 반응 무게","공감 수와 비공감 수를 전부 더했을 때 비공감이 차지하는 비율. 반응을 많이 받은 댓글이 더 크게 반영된다 (댓글을 단 시각 기준 구간)"],["갈등 댓글 맞붙음","한 댓글 안에서 공감과 비공감이 함께 몰린 정도 = 2 Σ min(공감, 비공감) ÷ Σ(공감 + 비공감). 높으면 댓글마다 찬반이 갈린다 (댓글을 단 시각 기준 구간)"]]],
+ ["파급력","이슈가 얼마나 다양한 주제로 번졌나",[["파급력 주제 수","기사 24건을 내용이 가까운 것끼리 묶은 덩어리 수 (탐색용). 기여 글 표시는 아직 없음"],["파급력","기사 거리: 기사 내용이 핵심 키워드에서 멀리 간 정도 × 멀리 간 기사끼리 흩어진 정도. 옅은 점 = 기사 한 건이 키워드에서 떨어진 거리"],["댓글 거리","댓글 거리: 댓글 내용이 자기가 달린 기사에서 얼마나 멀리 벗어났나. 1 = 아무 뉴스 기사만큼 멂"]]],
+ ["보편성","댓글이 일부 집단 · 인물이 아니라 사회 전체를 이야기하나",[["보편성 전체 말","'국민 · 우리 사회 · 대한민국' 같은 말이 든 댓글의 비율 (낱말 사전). 기여 글 = 그 말이 든 댓글"],["보편성 집단 말","구간 안 댓글 중 특정 집단 (세대 · 성별 · 지역 · 직업 · 계층 · 지지층) 을 가리키는 말이 든 댓글의 비율 (낱말 사전, 댓글을 단 시각 기준)"],["보편성 집단 종류","집단 말이 여섯 범주에 퍼진 정도 (실효 범주 수 = 1 한 범주 · 6 고르게). 집단 말 댓글 10 개 미만이면 값 없음 (낱말 사전)"]]],
+ ["지지도","댓글이 이슈 속 대상 (인물 · 기관) 을 좋게 말하나 나쁘게 말하나",[],1],
+ ["복잡도","이슈 안에 내용이 다른 이야기가 얼마나 섞여 있나",[["복잡도 댓글 쌍거리","댓글 150개를 둘씩 짝지은 평균 거리 (0 같은 내용 ~ 1 무관, 기사 방향은 뺌). 이슈 전체 값만 (탐색용)"],["복잡도","내용이 서로 먼 갈래가 같은 기사들로 이어진 정도 (아래 갈래 세 값을 합친 값)"],["복잡도 고름","갈래 고름: 갈래들이 기사를 고르게 나눠 가진 정도 (한 갈래가 거의 다 차지하면 낮음)"],["복잡도 다름","갈래 다름: 갈래끼리 내용이 먼 정도"],["복잡도 이어짐","갈래 이어짐: 내용이 먼 갈래가 같은 기사들로 실제 이어진 정도 (1 = 우연히 이어질 때와 같음)"],["복잡도 쌍거리","기사 쌍거리 (탐색용): 갈래로 나누지 않고 기사 둘씩 짝지어 서로 평균 얼마나 떨어져 있나 (1 − 코사인 유사도의 평균). 이슈 전체 값만 있고 시간 줄은 없음"]]]];
+function groupsFor(k){if(!GROUPS._t){GROUPS._t=1;GROUPS.forEach(function(g){if(g[0]==="갈등")g[2].unshift(["#side","반응 댓글마다 공감이 많은지 비공감이 많은지를 하루씩 쌓은 시소. 아래로 길수록 비공감이 이긴 댓글이 많다"])});GROUPS.unshift(["이슈 생애","한꺼번에 터지고 빨리 식나, 길게 이어지나",[["#life","하루 기사 수 (막대) 와 하루 댓글 수 (선). 가로축은 아래 모든 줄과 같다"]]]);var gi=GROUPS.map(function(g){return g[0]}).indexOf("갈등")+1;GROUPS.splice(gi,0,["정서","사람들이 어떤 감정을 드러내나",[["#emo","댓글마다 1순위 감정 (KOTE 분류기 → 6 범주) 을 하루씩 쌓은 구성. 초벌 (사람 대조 전)"]].concat(EMK.map(function(x){return ["정서 "+EMN[x],"그날 댓글 중 1순위 감정이 "+EMN[x]+"인 몫"]}))],["요구","사람들이 무엇을 원하나",[["요구 있음","그날 댓글 중 7 유형 (규명 · 처벌 · 사퇴 · 재투표 · 대책 · 해명 · 체념) 중 하나를 요구한 몫 (문형 · 낱말 사전, 초벌)"]].concat(DTK.map(function(x){return ["요구 "+DTN[x],"그날 댓글 중 "+DTN[x]+" 를 요구한 몫"]}))]);GROUPS.forEach(function(g){if(g[0]==="파급력")g[2].unshift(["#branch","내용이 가까운 기사 묶음 (갈래) 별 하루 기사 수"]);if(g[0]==="갈등")g[2].push(["갈등 비공감 우세","그날 반응 1 이상 댓글 중 비공감이 많은 댓글 몫 (하루 값)"])})}var T=(D.issue_time&&D.issue_time[k])||{};return GROUPS.map(function(g){if(g[0]!=="지지도")return [g[0],g[1],g[2].filter(function(S){return MAINS[S[0]]})].concat(g.slice(3));var ls=Object.keys(T).filter(function(x){return x.indexOf("지지도: ")==0});
+  return [g[0],g[1],ls.map(function(l){return [l,"이름을 언급한 댓글 중 (긍정 − 부정) ÷ (긍정 + 부정), 감정 말 사전. +100% 전부 긍정 · −100% 전부 부정. 기여 글 = 긍정 · 부정 말이 든 댓글"]}),1]}).filter(function(g){return g[2].length})}
+function supTable(k){var L=((D.lex||{}).issues||{})[k];if(!L)return null;var T=(D.issue_time&&D.issue_time[k])||{},rows=[];Object.keys(T).forEach(function(l){if(l.indexOf("지지도: ")!=0)return;var w=l.slice(5),q=L.targets[w];if(!q)return;var p=q["+"]||0,m=q["-"]||0,z=q["0"]||0;rows.push({w:w,p:p,m:m,z:z,n:p+m+z,net:(p-m)/Math.max(p+m,1)})});if(!rows.length)return null;rows.sort(function(a,b){return b.net-a.net});
+ var t=H("table","");t.style.cssText="border-collapse:collapse;font-size:14px;margin:8px 0 4px";var hd=H("tr","");["순위 (긍정 − 부정 큰 순)","대상","언급 댓글","긍정 · 방향 없음 · 부정","긍정 − 부정"].forEach(function(y){var d=H("th","",y);d.style.cssText="padding:2px 12px 2px 0;text-align:left;font-weight:600;font-size:12.5px;color:#5b5a55";hd.appendChild(d)});t.appendChild(hd);
+ rows.forEach(function(x,i){var r=H("tr","");[(i+1)+"위",x.w,x.n.toLocaleString()+"개"].forEach(function(y){var d=H("td","",y);d.style.padding="2px 12px 2px 0";r.appendChild(d)});
+  var d=H("td","");d.style.padding="2px 12px 2px 0";var b=H("div","");b.style.cssText="display:flex;height:12px;width:200px";[[x.p/x.n,"#4f9a6b"],[x.z/x.n,"#d9d7cf"],[x.m/x.n,"#c0553b"]].forEach(function(q){var e=H("div","");e.style.cssText="width:"+(q[0]*100)+"%;background:"+q[1];b.appendChild(e)});d.appendChild(b);r.appendChild(d);
+  var e=H("td","",(x.net>0?"+":"")+Math.round(x.net*100)+"%");e.style.cssText="padding:2px 0;font-weight:700";r.appendChild(e);t.appendChild(r)});return t}
+function rankDots(sel,lab,col){if(lab.indexOf("지지도")==0)return null; // 주제 (특검 · 북한 · 지방) 마다 한 줄: 이슈 전체 값을 같은 눈금에 점으로 (큰 쪽이 오른쪽), 지금 이슈만 색 · 크게, 세로 막대 = 그 주제 이슈 평균
+ var ks=keys(),vs=[];ks.forEach(function(k){var v=PV(k,lab);if(v!=null&&isFinite(v))vs.push([k,v])});if(vs.length<3)return null;
+ var lo=Math.min.apply(0,vs.map(function(x){return x[1]})),hi=Math.max.apply(0,vs.map(function(x){return x[1]}));if(hi<=lo)return null;
+ var TP=[];vs.forEach(function(x){var t=x[0].split(" · ")[0];if(TP.indexOf(t)<0)TP.push(t)});
+ var W=190,LH=15,L0=30,sv=E("svg",{viewBox:"0 0 "+W+" "+(TP.length*LH+2),width:"100%"});sv.style.cssText="display:block;margin-top:4px;max-width:200px";
+ var X=function(v){return L0+(v-lo)/(hi-lo)*(W-L0-6)};
+ TP.forEach(function(t,ti){var y=ti*LH+8,mine=sel.split(" · ")[0]===t,xs=vs.filter(function(x){return x[0].split(" · ")[0]===t});
+  sv.appendChild(E("text",{x:0,y:y+3,"font-size":10,style:"fill:"+(mine?"#1c1c1a":"#8a8880")+";font-weight:"+(mine?700:400)},t));sv.appendChild(E("line",{x1:L0,x2:W-4,y1:y,y2:y,stroke:"#d9d7cf","stroke-width":1}));
+  var me=null;xs.forEach(function(x){if(x[0]===sel){me=x;return}var c=E("circle",{cx:X(x[1]),cy:y,r:3,fill:"#8a8880",opacity:.75});c.appendChild(E("title",{},x[0]+": "+UN(lab,x[1])));sv.appendChild(c)});
+  var mn=xs.reduce(function(a,x){return a+x[1]},0)/xs.length;sv.appendChild(E("line",{x1:X(mn),x2:X(mn),y1:y-6,y2:y+6,stroke:"#1c1c1a","stroke-width":1.2}));
+  if(me){var c2=E("circle",{cx:X(me[1]),cy:y,r:5.5,fill:col,stroke:"#1c1c1a","stroke-width":1});c2.appendChild(E("title",{},me[0]+": "+UN(lab,me[1])));sv.appendChild(c2)}});
+ return sv}
+function vIssue(m){
+ if(!SEL||!D.issues[SEL])SEL=keys()[0];var r=D.issues[SEL],c=r.curve,col=COL(SEL),IT=D.issue_time&&D.issue_time[SEL],PK=bodyCurve(SEL).peak_day||c.peak_day; // 정점 날 = 기사 본문 받은 날 안에서 (이슈 지형과 같은 규칙)
+ var bar=H("div","bar");bar.appendChild(H("b","","이슈 고르기"));bar.appendChild(issueSel(render));m.appendChild(bar);
+ var t0=1e18,t1=0;groupsFor(SEL).forEach(function(Gp){Gp[2].forEach(function(S){var T=tl(SEL,S[0]);(T&&T.pts||[]).forEach(function(p){var x=ts(p.t);t0=Math.min(t0,x);t1=Math.max(t1,x)})})}); // 공통 축 = 그린 점이 있는 범위 (드문 늦은 댓글로 늘어나지 않게)
+ if(!t1){t0=ts(c.days[0]);t1=ts(c.days[c.days.length-1])+DAY}t0=Math.min(t0,ts(PK));t1=Math.max(t1,ts(PK)+DAY);
+ t0=Date.parse(ymd(t0)+"T00:00");t1=Date.parse(ymd(t1-1)+"T00:00")+DAY; // 하루 단위로 맞춤
+ var tip=tipEl(),HV={rows:[],bind:function(s,X,lab){s.style.cursor="pointer";s.addEventListener("mousemove",function(ev){var rr=s.getBoundingClientRect(),px=(ev.clientX-rr.left)*TW/rr.width;HV.at(t0+(px-TL)/(TW-TL-TR)*(t1-t0),ev,lab)});s.addEventListener("mouseleave",function(){HV.at(null)});
+   s.addEventListener("click",function(ev){var rr=s.getBoundingClientRect(),px=(ev.clientX-rr.left)*TW/rr.width;HV.open(lab,t0+(px-TL)/(TW-TL-TR)*(t1-t0))})},
+  open:function(lab,t){var q=HV.rows.filter(function(r){return r.lab===lab})[0];if(!q)return;var b=near(q.pts,t);if(!b||Math.abs(ts(b.t)-t)>(q.T.W||24)*36e5)return;var Wh=b.W||q.T.W||12,a,e;
+   if(b.a&&b.b){a=ts(b.a);e=ts(b.b)+6e4}else{a=ts(b.t)-Wh*18e5;e=ts(b.t)+Wh*18e5}
+   HV.rows.forEach(function(r){r.pinAt({a:a,b:e})});openDrill({issue:SEL,lab:lab,a:a,b:e,v:b.v,W:Wh,exact:!!(b.a&&b.b),pv:q.pv,close:function(){HV.rows.forEach(function(r){r.pinAt(null)})}})},
+  at:function(t,ev,hl){if(t==null){HV.rows.forEach(function(q){q.show(null)});tip.style.display="none";return}
+   var html="<b>"+dt(t)+" 무렵</b>",hb=null; // 값은 마우스가 놓인 줄 하나만 (나머지 줄은 세로선 · 점만), 아래에 그 값에 기여한 글 최대 3건 (지수마다 기준이 다름 - CT)
+   HV.rows.forEach(function(q){var b=q.show(t);if(!b||q.lab!==hl)return;hb=b;html+="<br>"+(SUBN[q.lab]||q.lab)+": <b>"+UN(q.lab,b.v)+"</b> <span style='opacity:.75'>"+(DIFF(q.lab,b.v,q.pv)?"("+DIFF(q.lab,b.v,q.pv)+")":"")+(b.W&&b.W>12?" · 구간 "+b.W+"시간":"")+"</span>"+(q.grey?" <span style='opacity:.6'>참고만</span>":"")});
+   var sp=hb&&CT(hl,hb),ck=null;HV.base=html;
+   if(sp){var wh=hb.W||12,ca,ce;if(hb.a&&hb.b){ca=ts(hb.a);ce=ts(hb.b)+6e4}else{ca=ts(hb.t)-wh*18e5;ce=ts(hb.t)+wh*18e5}
+    ck=hl+"|"+sp.sort+"|"+sp.sg+"|"+ca+"|"+ce;HV.key=ck;HV.cache=HV.cache||{};
+    if(!HV.cache[ck]){html+=CTB(sp,null);clearTimeout(HV.tm);HV.tm=setTimeout(function(){fetch("/drill?i="+encodeURIComponent(SEL)+"&a="+isoL(ca)+"&b="+isoL(ce)+"&kind="+sp.kind+"&sort="+sp.sort+"&n=3"+(sp.tg?"&tg="+encodeURIComponent(sp.tg):"")+(sp.sg?"&sg="+sp.sg:"")).then(function(r){return r.json()}).then(function(d){HV.cache[ck]=d;if(HV.key===ck&&tip.style.display==="block"){tip.innerHTML=HV.base+CTB(sp,d)}}).catch(function(){})},220)}
+    else html+=CTB(sp,HV.cache[ck])}
+   tip.innerHTML=html;tip.style.maxWidth="460px";tip.style.display="block";var x=ev.clientX+16,y=ev.clientY+14;if(x+470>innerWidth)x=ev.clientX-476;tip.style.left=x+"px";tip.style.top=Math.max(8,Math.min(y,innerHeight-tip.offsetHeight-8))+"px"}};
+ var cd=H("div","card"),t=H("h2","",r.label);t.appendChild(H("span","tag",r.corpus));cd.appendChild(t);
+ var ip=H("p","","기사 "+r.n+"건 · 가로축 = 날짜, 세로축 = 줄마다 왼쪽 위에 적은 값 · 줄에 마우스를 올리면 그 시각의 값이 모두 뜨고, 줄을 누르면 그 구간의 기사 · 댓글 원문이 화면 아래에 열린다 (직접 읽고 판단해 볼 수 있다).");ip.title=(r.full&&r.full!==r.label?"소속 규칙 이름: "+r.full.replace(/ · /g," ")+". ":"")+"화면에 쓴 이름 = 기사를 모을 때 쓴 검색어.";cd.appendChild(ip);cd.appendChild(WBAR());
+ cd.appendChild(tiles(SEL));groupsFor(SEL).forEach(function(Gp){var gh=H("div","");gh.id="g-"+Gp[0];gh.style.cssText="scroll-margin-top:12px;margin:22px 0 2px;padding-top:14px;border-top:2px solid #1c1c1a;display:flex;gap:14px;align-items:baseline";
+  var g1=H("span","",Gp[0]);g1.style.cssText="font-size:22px;font-weight:800";gh.appendChild(g1);var g2=H("span","",Gp[1]+"?");g2.style.cssText="font-size:15px;color:#5b5a55";gh.appendChild(g2);cd.appendChild(gh);if(Gp[0]==="지지도"){var stb=supTable(SEL);if(stb)cd.appendChild(stb)}if(Gp[0]==="파급력"){var fwb=fwBlock(SEL);if(fwb)cd.appendChild(fwb)}var hb=headBlock(Gp[0],SEL);if(hb)cd.appendChild(hb);var FOLD=(Gp[0]==="요구"&&hb)||Gp[0]==="지지도",NF=Gp[2].length-(FOLD?0:1);
+  var fb=H("div",""),fo=false;fb.style.display="none";var tg=H("button","",(FOLD?"하루 줄 ":"세부 지표 ")+NF+"개 펼치기 ▸");tg.style.cssText="margin:6px 0 2px;padding:4px 12px;border:1px solid #c9c7bf;border-radius:5px;cursor:pointer;background:#fffefb;font-size:13.5px;color:#3d3c38";
+  tg.onclick=function(){fo=!fo;fb.style.display=fo?"block":"none";tg.textContent=fo?"접기 ▾":(FOLD?"하루 줄 ":"세부 지표 ")+NF+"개 펼치기 ▸"};
+  Gp[2].forEach(function(S,si){var lab=S[0],T=tl(SEL,lab),row=H("div","row");row.style.gridTemplateColumns="230px 1fr 180px";if(si==0)row.style.borderTop="0";var a=H("div");
+   a.appendChild(H("div","nm",SUBN[lab]||lab));a.appendChild(H("div","ex",S[1]));a.title=(PQ[lab]?PQ[lab][0]+" "+PQ[lab][1]:S[1]);if(NOLINE[lab])a.appendChild(H("div","ex","탐색용 값"))
+   var nt=NOISY[lab]?"이슈 전체 값으로 이슈끼리 견주는 용도 - 시간 변화는 잡음이 커서 해석하지 않음":(T&&T.Rt!=null&&T.Rt<.70?"이 이슈는 시간 변화가 잡음과 잘 구분되지 않음 (구분 정도 R_t "+T.Rt.toFixed(2)+", 0.70 미만) - 이슈 전체 값 위주로 볼 것":"");
+   if(nt){var nd=H("div","ex");nd.style.cssText="margin-top:4px;color:#a35a00";nd.textContent="※ 시간 변화는 참고만";nd.title=nt;a.appendChild(nd)}
+   row.appendChild(a);
+   var grey=false,CU=CUSTOM[lab],sv=CU?CU.svg(SEL,t0,t1,col):NOLINE[lab]?null:lineRow(SEL,lab,t0,t1,col,grey,PK,HV),mid=H("div");if(CU){if(sv)mid.appendChild(sv);row.appendChild(mid);var cv=H("div","val");CU.val(SEL,cv);row.appendChild(cv);(((si==0&&!FOLD)||(Gp[3]&&!FOLD))?cd:fb).appendChild(row);return}
+   if(sv){mid.appendChild(sv);mid.appendChild(LEGEND(sv,lab,grey?"#8a8880":col));if(0){var rd=H("div","");rd.style.cssText="font-size:14.5px;color:#3d3c38;margin:4px 0 6px "+(TL/TW*100)+"%;line-height:1.5";
+    rd.innerHTML=readLine(lab,T.pts,PV(SEL,lab),PK);mid.appendChild(rd)}}
+   else if(lab==="파급력 주제 수"&&!sv){var nx=H("div","cell pend","탐색용 값 (사람 판단과의 대조는 아직 안 함). 기사들이 내용상 약 "+f(r.vals[lab],1)+"개 주제로 나뉜다 - 기사 24건씩 뽑아 내용 거리 0.3 안쪽을 한 덩어리로 센 값, 10번 뽑은 평균. 시간 변화는 보지 않는다 (이슈 전체 값 하나).");mid.appendChild(nx);shapeBox(SEL,"topics",nx)}
+   else if(lab==="복잡도 댓글 쌍거리"&&!sv){var nx=H("div","cell pend","탐색용 값 (사람 판단과의 대조는 아직 안 함). 댓글끼리 서로 평균 "+f(r.vals[lab],3)+" 만큼 떨어져 있다 (0 = 같은 내용, 1 = 서로 무관). 이슈에서 댓글 150개 (20자 이상) 를 뽑고 자기 기사 방향을 뺀 뒤 10번 뽑은 평균. 기사 수 · 댓글 수에 거의 끌리지 않는다 (순위상관 -.08 · .00). 시간 변화는 보지 않는다 (이슈 전체 값 하나).");mid.appendChild(nx)}
+   else if(lab==="복잡도 쌍거리"){var nx=H("div","cell pend","탐색용 값 (다른 연구의 방법을 가져왔고, 우리 자료에서 사람 판단과의 대조는 아직 안 함). 기사들이 서로 평균 "+f(r.vals[lab],2)+" 만큼 떨어져 있다. 이슈끼리 우열이나 시간 변화로 해석하지 않는다.");mid.appendChild(nx);shapeBox(SEL,"pairs",nx)}
+   else mid.appendChild(H("div","cell pend","48시간으로 넓혀도 기사 (또는 댓글 단 기사) 가 5건을 넘는 구간이 없어 값을 못 낸다"));row.appendChild(mid);
+   var vv=H("div","val");
+   if(lab==="댓글 흐름")vv.innerHTML=T?"댓글 <b>"+(T.n_com||0).toLocaleString()+"</b>개<br><span style='font-size:12.5px'>기사 뒤 24시간 넘어 단 댓글 "+Math.round((T.late24||0)*100)+"%"+"</span>":"-";
+   else{var v=r.vals[lab]!=null?r.vals[lab]:PV(SEL,lab),ci=r.ci[lab];vv.innerHTML="이슈 전체 <b>"+UN(lab,v)+"</b><br>"+(MEDREF(lab)?"<span style='font-size:12px;color:#7a5a1a'>(한 번에 잰 값이라 구간 값 선과 직접 견주지 않음)</span><br>":"")+"<span style='font-size:12.5px'>"+((r.rank||{})[lab]?"이슈 "+keys().length+"개 중 "+r.rank[lab]+"위 (큰 값이 1위)":"")+"</span>"}
+   if(T&&T.slope)vv.appendChild(slopeEl(T.slope,T.su||"%p",T.sl));if(lab!=="댓글 흐름"){var ds=rankDots(SEL,lab,col);if(ds)vv.appendChild(ds)}
+   row.appendChild(vv);(((si==0&&!FOLD)||(Gp[3]&&!FOLD))?cd:fb).appendChild(row)});if(NF>0&&(!Gp[3]||FOLD)){cd.appendChild(tg);cd.appendChild(fb)}});
+ var ax=H("div","row");ax.style.gridTemplateColumns="230px 1fr 180px";var sx=E("svg",{viewBox:"0 0 "+TW+" 38"}),X2=rowSvg(18,t0,t1)[1];axisTicks(sx,X2,t0,t1,18);sx.appendChild(E("text",{x:(TL+TW-TR)/2,y:34,"text-anchor":"middle","font-size":13,style:"fill:#3d3c38;font-weight:600"},"→ 날짜 (월/일, 한 칸 = 하루) · 점 하나 = 3시간마다 잰 값 · 노란 띠 = 기사가 많았던 날"));ax.appendChild(H("div"));ax.appendChild(sx);ax.appendChild(H("div"));cd.appendChild(ax);
+ var dt2=document.createElement("details");dt2.style.cssText="margin-top:14px;font-size:14px;color:#5b5a55";var sm=document.createElement("summary");sm.textContent="읽는 법";sm.style.cursor="pointer";dt2.appendChild(sm);dt2.appendChild(H("div","line1","<줄 읽기> 가로축은 모든 줄이 같다 (실제 날짜 · 시각). 값은 3시간마다 하나씩, 그 앞뒤 6시간 (12시간 구간) 에 든 기사 또는 댓글로 잰다. 구간 안 기사 (댓글 줄은 댓글이 달린 기사) 가 5건 미만이면 24시간, 그래도 모자라면 48시간으로 넓히고 - 넓힌 곳은 선이 흐려진다 (24~48시간 흐림 · 그 이상 점선). 48시간으로도 모자라면 값이 없고, 12시간 넘게 비면 선을 끊는다. 세로 범위는 줄마다 그 선의 값에 맞췄으니 눈금 숫자로 읽을 것. 굵은 점 = 구간 값 (수집한 기사 · 댓글 전체로 잰 것, 일부를 뽑은 추정이 아님). 옅은 작은 점 = 기사 한 건. 속이 빈 점 (복잡도 줄) = 구간 안 갈래가 하나뿐이라 값을 0 으로 둔 곳."));dt2.appendChild(H("div","line1","<열어보기> 줄을 누르면 눌린 곳의 구간 (붉은 띠) 에 든 기사 · 댓글 원문이 아래 서랍에 뜬다. 기본은 반응 많은 순인데, 그러면 눈에 띄는 글만 보이니 '무작위' 로 바꿔 평범한 글도 읽어 볼 것. 지지도 · 보편성 줄에는 사전이 매긴 표시 (긍정 · 부정 · 사회 전체 말) 가 글마다 붙어 있어 사전이 맞게 센 것인지 직접 확인할 수 있다."));dt2.appendChild(H("div","line1","하루 기사 수 (이슈 생애) 는 이슈끼리 견주는 그림이라 ① 에 있다. 갈등 반응 무게는 시간 변화를 못 읽어 ③ 의 전체 값으로만 쓴다."));cd.appendChild(dt2);m.appendChild(cd)}
+function tmBar(c2){var b=H("div","bar");b.appendChild(H("b","","가로축"));[["cal","실제 날짜 (시계열 순서)"],["rel","이슈 시작부터 (일)"]].forEach(function(o){var x=H("button","",o[1]);x.style.cssText="margin-left:6px;padding:3px 10px;border:1px solid #c9c7bf;border-radius:5px;cursor:pointer;background:"+(TM===o[0]?"#1c1c1a;color:#fff":"#fffefb");x.onclick=function(){TM=o[0];var q=new URLSearchParams(location.search);q.set("v","view");q.set("tm",TM);history.replaceState(0,"","?"+q);render()};b.appendChild(x)});c2.appendChild(b)}
+function timeOverlay(m,P,ks){if(TM==="cal")return timeCal(m,P,ks);timeRel(m,P,ks)}
+function yTicks(lo,hi){var st=nice((hi-lo)/5),a=[];for(var v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)a.push(+v.toFixed(6));return {a:a,d:st>=1?0:st>=.1?1:st>=.01?2:3}}
+function timeCal(m,P,ks){var lab=P[1],c2=H("div","card"),grey=GREY(lab);c2.appendChild(H("h2","",P[0]+" - 날짜순 시간 흐름 (수집 기간 묶음별)"));tmBar(c2);
+ c2.appendChild(H("p","","기사를 수집한 기간 묶음마다 그림 하나. 가로 = 그 묶음의 실제 날짜 (세로 옅은 줄 = 하루), 세로 = 시간 구간 값 ("+WTX(lab)+"). 세로 눈금은 묶음마다 그 묶음 값에 맞췄다 - 묶음끼리는 눈금 숫자로 견준다. 점 = 구간 값, 가로 점선 = 이슈 전체 값. 선이나 이름에 마우스를 올리면 그 이슈만 진하게, 누르면 ② 이슈 하나 자세히 로 간다."));
+ c2.lastChild.innerHTML=c2.lastChild.textContent.replace("세로 눈금은 묶음마다 그 묶음 값에 맞췄다","<b>세로 눈금은 묶음마다 그 묶음 값에 맞췄다</b>");
+ var grp=[],gi={};ks.forEach(function(k){var c=D.issues[k].corpus||"";if(gi[c]==null){gi[c]=grp.length;grp.push({c:c,ks:[]})}grp[gi[c]].ks.push(k)});
+ grp.forEach(function(G){timePanel(c2,G,lab,grey)});m.appendChild(c2)}
+function timePanel(c2,G,lab,grey){var W=1300,Hh=330,L=62,R=12,T=12,B=Hh-24,lo=1e9,hi=-1e9,S={},t0=1e18,t1=0,GAP=TLAB(lab)==="갈등 80"?Infinity:WOF(lab)*36e5;
+ G.ks.forEach(function(k){var c=D.issues[k].curve;var Tt=tl(k,lab);if(!Tt||!Tt.pts.length)return;
+  S[k]=Tt.pts.map(function(p){var t=ts(p.t);t0=Math.min(t0,t);t1=Math.max(t1,t);lo=Math.min(lo,p.v);hi=Math.max(hi,p.v);return {t:t,v:p.v,lo:p.lo,hi:p.hi,n:p.n,a:p.a,b:p.b}})});
+ var hd=H("div","");hd.style.cssText="font-weight:700;color:#5b5a55;margin:18px 0 4px;font-size:16px";hd.textContent=G.c;c2.appendChild(hd);
+ if(!Object.keys(S).length){c2.appendChild(H("div","cell pend","이 묶음은 시간 창 값 없음"));return}
+ t0=Date.parse(ymd(t0)+"T00:00");t1=Date.parse(ymd(t1-1)+"T00:00")+DAY;
+ var pad=(hi-lo)*.1||.05;lo-=pad;hi+=pad;var X=function(t){return L+(W-L-R)*(t-t0)/(t1-t0)},Y=function(v){return B-(B-T)*(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)};
+ var s=E("svg",{viewBox:"0 0 "+W+" "+Hh}),pl={},tip=tipEl(),yt=yTicks(lo,hi),nd=Math.round((t1-t0)/DAY),st=Math.max(1,Math.ceil(nd/12));
+ yt.a.forEach(function(v){s.appendChild(E("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:"#ebe9e2"}));s.appendChild(E("text",{x:L-5,y:Y(v)+3,"text-anchor":"end","font-size":12},v.toFixed(yt.d)))});
+ for(var t=t0,i=0;t<t1;t+=DAY,i++){s.appendChild(E("line",{x1:X(t),x2:X(t),y1:T,y2:B,stroke:"#f3f1eb"}));if(i%st==0)s.appendChild(E("text",{x:X(t+DAY/2),y:B+15,"text-anchor":"middle","font-size":12},md(ymd(t+DAY/2))))}
+ s.appendChild(E("line",{x1:L,x2:W-R,y1:B,y2:B,stroke:"#c9c7bf"}));
+ function hl(k){Object.keys(pl).forEach(function(q){pl[q].setAttribute("opacity",(k==null||q===k)?(grey?.75:.95):.08)});var a=c2.querySelectorAll("[data-tk]");for(var i=0;i<a.length;i++)a[i].style.opacity=(k==null||a[i].getAttribute("data-tk")===k)?1:.35}
+ Object.keys(S).forEach(function(k){var pts=S[k],g=E("g",{}),col=grey?"#8a8880":COL(k),pv=refV(k,lab,pts);pl[k]=g;g.setAttribute("opacity",grey?.75:.95);
+  if(pv!=null&&pv>=lo&&pv<=hi)g.appendChild(E("line",{x1:X(pts[0].t),x2:X(pts[pts.length-1].t),y1:Y(pv),y2:Y(pv),stroke:col,"stroke-dasharray":"4 3","stroke-width":1}));
+  var runs=[],cur=null;pts.forEach(function(p){if(!cur||p.t-cur[cur.length-1].t>GAP){cur=[];runs.push(cur)}cur.push(p)});
+  runs.forEach(function(rn){if(0&&rn[0].lo!=null)g.appendChild(E("polygon",{points:rn.map(function(p){return X(p.t)+","+Y(p.hi)}).concat(rn.slice().reverse().map(function(p){return X(p.t)+","+Y(p.lo)})).join(" "),fill:col,opacity:.12}));
+   var ln=rn.map(function(p){return X(p.t)+","+Y(p.v)}).join(" ");g.appendChild(rn.length>1?E("polyline",{points:ln,fill:"none",stroke:col,"stroke-width":2}):E("circle",{cx:X(rn[0].t),cy:Y(rn[0].v),r:2.5,fill:col}));
+   var hit=E("polyline",{points:ln+(rn.length==1?" "+(X(rn[0].t)+1)+","+Y(rn[0].v):""),fill:"none",stroke:"transparent","stroke-width":12});hit.style.cursor="pointer";g.appendChild(hit);
+   hit.addEventListener("mousemove",function(ev){hl(k);var r=s.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,best=rn[0];rn.forEach(function(p){if(Math.abs(X(p.t)-px)<Math.abs(X(best.t)-px))best=p});
+    tip.innerHTML="<b>"+D.issues[k].label+"</b><br>"+dt(best.t)+(best.a?" (구간 기사 "+dt(ts(best.a))+" ~ "+dt(ts(best.b))+")":" (구간 가운데 시각)")+"<br>값 "+f(best.v,3)+" · 기사 "+best.n+"건"+(pv!=null?"<br>이슈 전체 값 "+f(pv,3):"");tip.style.display="block";tip.style.left=(ev.clientX+14)+"px";tip.style.top=(ev.clientY+14)+"px"});
+   hit.addEventListener("mouseleave",function(){hl(null);tip.style.display="none"});hit.addEventListener("click",function(){go("issue",k)})});
+  s.appendChild(g)});
+ c2.appendChild(s);var lg=H("div","leg");G.ks.forEach(function(k){if(!S[k])return;var sp=H("span");sp.setAttribute("data-tk",k);sp.style.cursor="pointer";var i=H("i");i.style.background=grey?"#8a8880":COL(k);sp.appendChild(i);sp.appendChild(document.createTextNode(md(D.issues[k].curve.days[0])+" "+D.issues[k].label));sp.addEventListener("mouseenter",function(){hl(k)});sp.addEventListener("mouseleave",function(){hl(null)});sp.addEventListener("click",function(){go("issue",k)});lg.appendChild(sp)});c2.appendChild(lg)}
+function timeRel(m,P,ks){var lab=P[1],c2=H("div","card");c2.appendChild(H("h2","",P[0]+" - 이슈 시작부터 시간 흐름"));tmBar(c2);
+ var grey=GREY(lab);c2.appendChild(H("p","","가로 = 이슈 첫 기사 시각부터 지난 시간 (일), 세로 = 시간 구간 값 ("+WTX(lab)+"). 이슈마다 자기 색. 선에 마우스를 올리면 그 이슈만 진하게 보인다."));
+ var W=1300,Hh=420,L=60,R=110,T=14,B=Hh-26,xs=0,lo=1e9,hi=-1e9,S={};
+ ks.forEach(function(k){var Tt=tl(k,lab);if(!Tt||!Tt.pts.length)return;var t0=ts(Tt.t0||D.issues[k].curve.days[0]);S[k]=Tt.pts.map(function(p){return {x:(ts(p.t)-t0)/DAY,v:p.v,lo:p.lo,hi:p.hi,n:p.n,t:p.t}});S[k].forEach(function(p){xs=Math.max(xs,p.x);lo=Math.min(lo,p.v);hi=Math.max(hi,p.v)})});
+ var pad=(hi-lo)*.06;lo-=pad;hi+=pad;var X=function(x){return L+(W-L-R)*x/Math.max(xs,1)},Y=function(v){return B-(B-T)*(v-lo)/(hi-lo)};
+ var s=E("svg",{viewBox:"0 0 "+W+" "+Hh}),pl={};s.appendChild(E("line",{x1:L,x2:W-R,y1:B,y2:B,stroke:"#e3e1da"}));
+ s.appendChild(E("text",{x:L-4,y:T+4,"text-anchor":"end","font-size":12},f(hi,3)));s.appendChild(E("text",{x:L-4,y:B,"text-anchor":"end","font-size":12},f(lo,3)));
+ for(var d=0;d<=xs;d+=Math.max(1,Math.ceil(xs/10)))s.appendChild(E("text",{x:X(d),y:B+14,"text-anchor":"middle","font-size":12},d+"일"));
+ var tip=tipEl();
+ function hl(k){Object.keys(pl).forEach(function(q){pl[q].setAttribute("opacity",(k==null||q===k)?(grey?.7:.95):.12)})}
+ Object.keys(S).forEach(function(k){var pts=S[k],g=E("g",{});pl[k]=g;g.setAttribute("opacity",grey?.7:.95);
+  var pl2=E("polyline",{points:pts.map(function(p){return X(p.x)+","+Y(p.v)}).join(" "),fill:"none",stroke:grey?"#8a8880":COL(k),"stroke-width":1.8});g.appendChild(pl2);
+  var hit=E("polyline",{points:pts.map(function(p){return X(p.x)+","+Y(p.v)}).join(" "),fill:"none",stroke:"transparent","stroke-width":12});hit.style.cursor="pointer";g.appendChild(hit);
+  hit.addEventListener("mousemove",function(ev){hl(k);var r=s.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,best=pts[0];pts.forEach(function(p){if(Math.abs(X(p.x)-px)<Math.abs(X(best.x)-px))best=p});
+   tip.innerHTML="<b>"+D.issues[k].label+"</b><br>시작 +"+best.x.toFixed(1)+"일 ("+dt(ts(best.t))+")<br>값 "+f(best.v,3)+" · 기사 "+best.n+"건";tip.style.display="block";tip.style.left=(ev.clientX+14)+"px";tip.style.top=(ev.clientY+14)+"px"});
+  hit.addEventListener("mouseleave",function(){hl(null);tip.style.display="none"});hit.addEventListener("click",function(){go("issue",k)});
+  s.appendChild(g);var e=pts[pts.length-1];s.appendChild(E("text",{x:X(e.x)+4,y:Y(e.v)+3,"font-size":12,style:"fill:"+(grey?"#5b5a55":COL(k))},D.issues[k].label.slice(0,6)))});
+ c2.appendChild(s);m.appendChild(c2)}
+function WOF(lab){if(DAILY[lab])return 30;for(var i=0;i<PERS.length;i++)if(PERS[i][1]===lab)return GREY(lab)?48:12;return 12}
+function vView(m){
+ var bar=H("div","bar");bar.appendChild(H("b","","지표 고르기"));var s=document.createElement("select");
+ var og=document.createElement("optgroup");og.label="메인 지표";var og2=document.createElement("optgroup");og2.label="세부 지표";
+ PERS.map(function(p){return [p[0],p[1]]}).concat([["이슈 생애","이슈 생애"],["지지도: 대상별 긍정 − 부정","지지도"]]).forEach(function(q){var o=document.createElement("option");o.value=q[1];o.textContent=q[0];if(q[1]===PSEL)o.selected=true;(MAINP.indexOf(q[0])>=0?og:og2).appendChild(o)});
+ MAINP.forEach(function(n,i){}); s.appendChild(og);s.appendChild(og2);
+ s.onchange=function(){PSEL=s.value;render()};bar.appendChild(s);m.appendChild(bar);
+ if(PSEL==="지지도"){var cs=H("div","card");cs.appendChild(H("h2","","지지도 - 이슈별 대상 순위"));cs.appendChild(H("p","","이슈 속 인물 · 기관을 언급한 댓글의 (긍정 − 부정) ÷ (긍정 + 부정). 감정 말 사전으로 센 초벌 값이고 사람 대조는 미통과다 (틀릴 수 있음). 이슈마다 대상이 달라 한 눈금에 견주지 않고 이슈별로 순위를 보인다."));keys().forEach(function(k){var t=supTable(k);if(!t)return;var h3=H("h3","",k);h3.style.cssText="margin:14px 0 0;font-size:15px";cs.appendChild(h3);cs.appendChild(t)});m.appendChild(cs);return}
+ var P=PERS.filter(function(p){return p[1]===PSEL})[0],ks=keys(),cd=H("div","card");
+ cd.appendChild(H("h2","",PSEL==="이슈 생애"?"이슈 생애 - 정점 날 몫":(P[0]+" - 이슈별 전체 값")));
+ cd.appendChild(H("p","",PSEL==="이슈 생애"?"가장 기사가 많았던 하루 (정점 날) 가 이슈 기사 전체에서 차지하는 비율. 클수록 기사가 하루에 몰렸다.":P[2]+" 값은 우리가 수집한 이슈 기사 · 댓글 전체로 잰 것이다 (일부를 뽑은 추정이 아님)."));
+ var w=1300,h=440,s2=E("svg",{viewBox:"0 0 "+w+" "+h}),mx=0,key=P&&P[1];
+ ks.forEach(function(k){var r=D.issues[k];mx=Math.max(mx,PSEL==="이슈 생애"?r.curve.peak_share:(r.ci[key]?r.ci[key][1]:(PV(k,key)||0)))});mx=nice(mx);
+ var L=40,B=h-100,T=14,bw=(w-L)/ks.length,Y=function(v){return B-(B-T)*v/mx};
+ s2.appendChild(E("line",{x1:L,x2:w,y1:B,y2:B,stroke:"#e3e1da"}));s2.appendChild(E("text",{x:L-4,y:T+4,"text-anchor":"end","font-size":12},mx));s2.appendChild(E("text",{x:L-4,y:B,"text-anchor":"end","font-size":12},"0"));
+ ks.forEach(function(k,i){var r=D.issues[k],v=PSEL==="이슈 생애"?r.curve.peak_share:(r.vals[key]!=null?r.vals[key]:PV(k,key)),x=L+i*bw+bw*.18,ww=bw*.64;
+  s2.appendChild(E("rect",{x:x,y:Y(v),width:ww,height:B-Y(v),fill:COL(k)}));
+    s2.appendChild(E("text",{x:x+ww/2,y:Y(v)-6,"text-anchor":"middle","font-size":12},f(v,PSEL==="이슈 생애"?2:2)));
+  var lb=r.label.length>9?r.label.slice(0,9)+"…":r.label,tx=x+ww/2,tt=E("text",{x:tx,y:B+10,"text-anchor":"end","font-size":13,transform:"rotate(-40 "+tx+" "+(B+10)+")"},lb);s2.appendChild(tt)});
+ cd.appendChild(s2);var lg=H("div","leg");var cs=[];ks.forEach(function(k){if(cs.indexOf(D.issues[k].corpus)<0)cs.push(D.issues[k].corpus)});
+ ks.forEach(function(k){var sp=H("span");var i=H("i");i.style.background=COL(k);sp.appendChild(i);sp.appendChild(document.createTextNode(D.issues[k].label+" ("+D.issues[k].corpus+")"));lg.appendChild(sp)});cd.appendChild(lg);m.appendChild(cd);
+ // 시작일로부터 며칠째
+ if(PSEL==="이슈 생애")dayAligned(m,ks);else if(NOLINE[PSEL])m.appendChild(H("p","","이 지표는 이슈 전체 값만 있고 시간 줄이 없다 (탐색 등급)."));else timeOverlay(m,P,ks)}
+function dayAligned(m,ks){
+ var c2=H("div","card");c2.appendChild(H("h2","","시작일 맞춰 본 하루 기사 수"));c2.appendChild(H("p","","각 이슈의 첫 기사 날을 0일로 맞춘 곡선. 이슈 안에서 얼마나 빨리 달아오르고 식었나를 견준다. 세로 눈금은 모두 같다."));
+ var W=1300,Hh=380,sv=E("svg",{viewBox:"0 0 "+W+" "+Hh}),nd=0,am=0,ci;
+ ks.forEach(function(k){var c=D.issues[k].curve;nd=Math.max(nd,c.art.length);am=Math.max(am,Math.max.apply(0,c.art))});am=nice(am);
+ var X=function(i){return 40+(W-60)*i/Math.max(nd-1,1)},Yc=function(v){return Hh-24-(Hh-40)*v/am};
+ sv.appendChild(E("line",{x1:40,x2:W-20,y1:Hh-24,y2:Hh-24,stroke:"#e3e1da"}));sv.appendChild(E("text",{x:36,y:Yc(am)+4,"text-anchor":"end","font-size":12},am));
+ for(var i=0;i<nd;i+=Math.ceil(nd/10))sv.appendChild(E("text",{x:X(i),y:Hh-8,"text-anchor":"middle","font-size":12},i+"일"));
+ ks.forEach(function(k){var r=D.issues[k],c=r.curve;
+  sv.appendChild(E("polyline",{points:c.art.map(function(v,i){return X(i)+","+Yc(v)}).join(" "),fill:"none",stroke:COL(k),"stroke-width":1.8,opacity:.85}));
+  var li=c.art.length-1;sv.appendChild(E("text",{x:X(li)+3,y:Yc(c.art[li])+3,"font-size":12},r.label.slice(0,5)))});
+ c2.appendChild(sv);m.appendChild(c2)}
+function bodyCurve(k){ // 12/03 가로축 = 기사 본문을 받은 날만 (D126 늘린 검색 결과 수 날 · 곡선 ext 는 뺌). 정점 날도 그 안에서 다시 잡음
+ var c=D.issues[k].curve,ex={};(c.ext||[]).forEach(function(d){ex[d]=1});var o={days:[],art:[],com:[],peak_day:null},mx=-1;
+ c.days.forEach(function(d,i){if(ex[d])return;o.days.push(d);o.art.push(c.art[i]);o.com.push(c.com[i]);if(c.art[i]>mx){mx=c.art[i];o.peak_day=d}});return o}
+
+// 12/03 한 줄 지문: 이슈 화면 맨 위. 관점 넷의 16개 중 순위를 상 · 중 · 하 (3 등분) 로 읽은 문장. 새 계산 없음 (이슈 화면과 같은 값 PV).
+var FP=[["참여도",["독자 반응이 많고","독자 반응이 보통이고","독자 반응이 적고"]],["갈등 찬반 균형",["찬반이 팽팽하며","찬반이 어느 정도 갈리며","한쪽으로 쏠려 있으며"]],["파급력",["이야기가 멀리 번졌고","파급은 보통이며","핵심 주변에 머물렀고"]],["복잡도",["여러 갈래가 뒤섞였다","갈래는 보통이다","갈래가 단순하다"]]];
+function fingerprint(k){var ks=keys(),n=ks.length,parts=[];FP.forEach(function(c){var v=PV(k,c[0]);if(v==null||!isFinite(v))return;var r=1;ks.forEach(function(o){var w=PV(o,c[0]);if(o!==k&&w!=null&&isFinite(w)&&w>v)r++});parts.push(c[1][r<=n/3?0:r>2*n/3?2:1])});
+ if(parts.length<4)return null;var d=H("div","");d.style.cssText="font-size:19px;font-weight:700;line-height:1.5;margin:6px 0 4px;color:#1c1c1a";d.textContent="이 이슈는 "+parts.join(", ")+".";var sm=H("span","","  (이슈 "+n+"개 중 상대 위치)");sm.style.cssText="font-size:13px;font-weight:400;color:#5b5a55";d.appendChild(sm);return d}
+function vLand(m){
+ var ks=keys(),all={},BC={};ks.forEach(function(k){BC[k]=bodyCurve(k)});
+ ks.forEach(function(k){BC[k].days.forEach(function(d){all[d]=1})});
+ var days=Object.keys(all).sort(),seg=[],idx={},cur=null,prev=null;
+ days.forEach(function(d){var t=Date.parse(d);if(prev===null||t-prev>2*864e5){cur=[];seg.push(cur)}cur.push(d);prev=t});
+ var n=ks.length,step=Math.max(22,Math.min(40,520/Math.max(n,1))),amp=Math.min(140,step*3.6),W=1150,L=185,R=160,T=40,Hh=T+amp+(n-1)*step+34,B=Hh-30,gap=30,avail=W-L-R-gap*(seg.length-1),bw=avail/days.length,x=L;
+ seg.forEach(function(sg){sg.forEach(function(d,i){idx[d]=x+(i+.5)*bw});sg.x0=x;sg.x1=x+sg.length*bw;x=sg.x1+gap});
+ var val={};
+ ks.forEach(function(k){var c=BC[k];val[k]={};c.days.forEach(function(d,i){val[k][d]=[c.art[i],c.com[i]]})});
+ var mx=1;ks.forEach(function(k){BC[k].art.forEach(function(v){if(v>mx)mx=v})});mx=nice(mx);
+ var base0=function(r){return T+amp+r*step},Hy=function(r,v){return base0(r)-amp*v/mx};
+ var s=E("svg",{viewBox:"0 0 "+W+" "+Hh}),paths={},dots={};
+ s.appendChild(E("line",{x1:L,x2:W-R,y1:B,y2:B,stroke:"#e3e1da"}));
+ seg.forEach(function(sg,si){
+  sg.forEach(function(d,i){if(i%Math.max(Math.ceil(sg.length/8),Math.ceil(34/bw))==0)s.appendChild(E("text",{x:idx[d],y:B+14,"text-anchor":"middle","font-size":12},md(d)))});
+  if(si>0){var gx=sg.x0-gap/2;s.appendChild(E("line",{x1:gx,x2:gx,y1:T,y2:B,stroke:"#a9a79f","stroke-dasharray":"3 3"}));s.appendChild(E("text",{x:gx,y:T-24,"text-anchor":"middle","font-size":12},"기사가 없는 기간 (2일 넘게 빔) 접음"))}});
+ var sbh=amp*Math.min(mx,Math.max(10,mx/2))/mx,sbv=Math.min(mx,Math.max(10,mx/2));
+ s.appendChild(E("line",{x1:W-R-4,x2:W-R-4,y1:T-20,y2:T-20+sbh,stroke:"#5b5a55","stroke-width":2}));
+ s.appendChild(E("text",{x:W-R-10,y:T-20+sbh/2+4,"text-anchor":"end","font-size":12},"눈금 막대 = 하루 기사 "+Math.round(sbv)+"건 (모든 줄 같은 눈금)"));
+ ks.forEach(function(k,r){var c=BC[k],y0=base0(r);
+  var g=E("g",{});paths[k]=g;
+  s.appendChild(E("line",{x1:L,x2:W-R,y1:y0,y2:y0,stroke:"#ece9e1","stroke-width":.7}));
+  var lt=E("text",{x:L-8,y:y0-2,"text-anchor":"end","font-size":12.5,style:"fill:#3a3935"},D.issues[k].label.slice(0,16));lt.style.pointerEvents="none";g.appendChild(lt);
+  seg.forEach(function(sg){var top=sg.map(function(d){return idx[d]+","+Hy(r,val[k][d]?val[k][d][0]:0)});
+   var pts=[sg.x0+","+y0].concat(top,[sg.x1+","+y0]);
+   var pg=E("polygon",{points:pts.join(" "),fill:COL(k),"fill-opacity":.62,stroke:COL(k),"stroke-width":1.4,"stroke-linejoin":"round","data-k":k});pg.style.cursor="pointer";g.appendChild(pg)});
+  var sa=D.issues[k].sec_all;if(sa){var tt=sa.n.reduce(function(a,b){return a+b},0),bx=W-R+12,bw2=R-24,cx0=bx;
+   if(tt)sa.n.forEach(function(c,i){if(!c)return;var w=bw2*c/tt,rc=E("rect",{x:cx0,y:y0-13,width:w,height:11,fill:SECC[i]});rc.appendChild(E("title",{},D.issues[k].label+" 기사 "+tt+"건 중 "+sa.cats[i]+" "+c+"건 ("+Math.round(100*c/tt)+"%)"));g.appendChild(rc);cx0+=w})}
+  s.appendChild(g);
+  if(idx[c.peak_day]!=null){var dg=E("g",{opacity:0});dots[k]=dg;
+   var pv=val[k][c.peak_day]?val[k][c.peak_day][0]:0,cx=idx[c.peak_day],cy=Hy(r,pv);var pc=E("circle",{cx:cx,cy:cy,r:4.5,fill:COL(k),stroke:"#fffefb","stroke-width":1.5});pc.style.pointerEvents="none";s.appendChild(pc);
+   var lb=D.issues[k].label+" 정점 "+md(c.peak_day),tw=lb.length*7;dg.appendChild(E("text",{x:Math.min(Math.max(cx,L+tw),W-R-tw),y:cy-9,"text-anchor":"middle","font-size":13,style:"fill:#1c1c1a;font-weight:600"},lb));dg.style.pointerEvents="none";s.appendChild(dg)}});
+ var tip=H("div");tip.style.cssText="position:fixed;display:none;background:#1c1c1a;color:#fff;font-size:12.5px;padding:6px 10px;border-radius:6px;pointer-events:none;line-height:1.5;z-index:9";
+ function hl(k){ks.forEach(function(q){paths[q].setAttribute("opacity",(k==null||q===k)?1:.18);if(dots[q])dots[q].setAttribute("opacity",k===q?1:0)});
+  var lis=document.querySelectorAll?document.querySelectorAll("[data-lg]"):[];for(var i=0;i<lis.length;i++)lis[i].style.opacity=(k==null||lis[i].getAttribute("data-lg")===k)?1:.35}
+ function dayAt(ev){var r=s.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width,best=null,bd=1e9;days.forEach(function(d){var dd=Math.abs(idx[d]-px);if(dd<bd){bd=dd;best=d}});return best}
+ var chart=H("div");chart.style.cssText="flex:1 1 700px;min-width:0";chart.appendChild(s);
+ s.addEventListener("mousemove",function(ev){var t=ev.target,k=t.getAttribute&&t.getAttribute("data-k");if(!k){hl(null);tip.style.display="none";return}
+  hl(k);var d=dayAt(ev),v=val[k][d]||[0,0];tip.innerHTML="<b>"+D.issues[k].label+"</b><br>"+md(d)+" · 기사 "+v[0]+"건"+(v[1]==null?" (검색 결과 수 - 거르기 전, 댓글 안 받음)":" · 댓글 "+Math.round(v[1])+"개")+(BC[k].peak_day===d?"<br>이 이슈의 정점 날":"");
+  tip.style.display="block";tip.style.left=(ev.clientX+14)+"px";tip.style.top=(ev.clientY+14)+"px"});
+ s.addEventListener("mouseleave",function(){hl(null);tip.style.display="none"});
+ s.addEventListener("click",function(ev){var k=ev.target.getAttribute&&ev.target.getAttribute("data-k");if(k)go("issue",k)});
+ var lg=H("div");lg.style.cssText="flex:0 0 340px;font-size:15.5px";var lastc=null;
+ ks.forEach(function(k){var r=D.issues[k];if(r.corpus!==lastc){lastc=r.corpus;var h=H("div","",r.corpus);h.style.cssText="font-weight:700;color:#5b5a55;margin:10px 0 4px;font-size:14px";lg.appendChild(h)}
+  var it=H("div");it.setAttribute("data-lg",k);it.style.cssText="cursor:pointer;display:flex;gap:8px;align-items:center;padding:2px 0";
+  var sw=H("i");sw.style.cssText="width:16px;height:16px;border-radius:3px;flex:none;background:"+COL(k);it.appendChild(sw);it.appendChild(document.createTextNode(r.label));var LN0=lifeNums(k),ls=H("span","","+"+LN0.toPeak+"일 정점 · "+(LN0.half==null?"안 식음":LN0.half+"일 식음")+(LN0.re?" · 재점화 "+LN0.re:""));ls.title="첫 기사부터 정점까지 일 수 · 정점 뒤 절반으로 줄기까지 일 수 · 1/4 아래로 꺼졌다 절반 넘게 다시 붙은 횟수 (D150 초안)";ls.style.cssText="margin-left:auto;font-size:12px;color:#8a877c;white-space:nowrap";it.appendChild(ls);
+  it.addEventListener("mouseenter",function(){hl(k)});it.addEventListener("mouseleave",function(){hl(null)});it.addEventListener("click",function(){go("issue",k)});lg.appendChild(it)});
+ var cd=H("div","card");cd.appendChild(H("h2","","이슈 생애 - 언제 어느 이슈가 뉴스를 채웠나 (하루 기사 수)"));
+ cd.appendChild(H("p","","이슈마다 한 줄, 높이 = 그날 나온 기사 수 (모든 줄 같은 눈금). 가장 높은 날 = 정점 날. 이름이나 봉우리를 누르면 ② 이슈 하나 자세히 로 간다."));
+ var fl=H("div");fl.style.cssText="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start";fl.appendChild(chart);fl.appendChild(lg);cd.appendChild(fl);
+ var sl=H("div","line1");sl.style.cssText="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center";sl.appendChild(H("b","","줄 오른쪽 색 막대 = 그 이슈 기사가 네이버 어느 섹션에 실렸나 (건수 몫)"));
+ ["정치","경제","사회","생활/문화","IT/과학","세계","오피니언","연예","스포츠","기타"].forEach(function(nm,i){var sw=H("span","","");sw.style.cssText="display:inline-block;width:12px;height:12px;background:"+SECC[i]+";margin-right:5px;vertical-align:-1px";var it=H("span","");it.appendChild(sw);it.appendChild(document.createTextNode(nm));sl.appendChild(it)});
+ var ex=H("div","");ex.style.cssText="flex-basis:100%;color:#5b5a55";ex.textContent="섹션 = 네이버가 기사 페이지에 붙인 분류 (우리가 붙인 라벨이 아님). 이슈에 든 기사 전체의 몫이고, 섹션을 알아내지 못한 기사는 기타에 넣었다.";sl.appendChild(ex);cd.appendChild(sl);cd.appendChild(tip);m.appendChild(cd)}
+/* 12/03 다차원 화면: 이슈 한 점 = 지표 여러 값. 축 X · Y · (Z) · 색 · 크기에 지표를 얹음. 이미 있는 값만 읽음 (새 계산 · 등급 없음, 탐색용) */
+var MXS={x:"참여도",y:"파급력",z:"",c:"_t",s:"",rank:false,yaw:.7,pitch:.45,pts:[]};
+function mxMet(){var k=keys()[0];if(!k)return[];var m=Object.keys(D.issues[k].vals||{});m.push("기사 수");return m}
+function mxVal(k,m){var r=D.issues[k];if(m==="기사 수")return r.n;var v=r.vals&&r.vals[m];return v==null||!isFinite(v)?null:+v}
+function mxTop(k){return(D.issues[k].label||k).split(" · ")[0]}
+function mxShort(k){var s=D.issues[k].label||k,i=s.indexOf(" · ");return i<0?s:s.slice(i+3)}
+function mxRk(a){var o=a.map(function(v,i){return[v,i]}).filter(function(x){return x[0]!=null}).sort(function(p,q){return p[0]-q[0]}),r=a.map(function(){return null});o.forEach(function(x,j){r[x[1]]=o.length>1?j/(o.length-1):.5});return r}
+function mxSp(a,b){var n=a.length;if(n<5)return null;var ra=mxRk(a),rb=mxRk(b),ma=0,mb=0,i;for(i=0;i<n;i++){ma+=ra[i];mb+=rb[i]}ma/=n;mb/=n;var c=0,va=0,vb=0;for(i=0;i<n;i++){c+=(ra[i]-ma)*(rb[i]-mb);va+=Math.pow(ra[i]-ma,2);vb+=Math.pow(rb[i]-mb,2)}return va&&vb?c/Math.sqrt(va*vb):null}
+function mxF(v){return v==null?"-":Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):Math.abs(v)>=1?v.toFixed(2):v.toFixed(3)}
+function mxRamp(t){var l=function(a,b,u){return a.map(function(v,i){return Math.round(v+(b[i]-v)*u)})},A=[42,120,214],B=[200,198,190],C=[235,104,52];t=Math.max(0,Math.min(1,t));return"rgb("+(t<.5?l(A,B,t*2):l(B,C,(t-.5)*2))+")"}
+function mxNeed(){var o=[];[MXS.x,MXS.y,MXS.z,MXS.c!=="_t"?MXS.c:"",MXS.s].forEach(function(m){if(m&&o.indexOf(m)<0)o.push(m)});return o}
+function mxPts(){var ids=mxNeed(),ks=keys(),cols={};
+ ids.forEach(function(m){var raw=ks.map(function(k){return mxVal(k,m)});cols[m]=MXS.rank?mxRk(raw):raw});
+ var out=[];ks.forEach(function(k,i){if(ids.every(function(m){return cols[m][i]!=null})){var v={};ids.forEach(function(m){v[m]=cols[m][i]});out.push({k:k,v:v})}});return out}
+function mxRng(P,m){var x=P.map(function(p){return p.v[m]}).sort(function(a,b){return a-b});if(!x.length)return[0,1];var lo=x[0],hi=x[x.length-1];if(lo===hi){lo-=1;hi+=1}var pd=(hi-lo)*.06;return[lo-pd,hi+pd]}
+function vMulti(m){
+ var ms=mxMet(),opts=function(none,sel){return(none?'<option value="">'+none+'</option>':"")+ms.map(function(x){return'<option value="'+x+'"'+(x===sel?" selected":"")+'>'+x+'</option>'}).join("")};
+ var cd=H("div","card");cd.appendChild(H("h2","","다차원 보기 - 이슈 한 점에 지표 여러 개를 얹어 두세 차원으로"));
+ cd.appendChild(H("p","","점 하나 = 이슈 하나 (16 개). 지표 여러 개를 가로 · 세로 · (깊이) · 색 · 크기에 마음대로 얹는다. 깊이(Z)를 고르면 3 차원이고 끌어서 돌린다. 이미 있는 값만 읽는 탐색 화면이다 (초벌 · 결론에 안 씀)."));
+ var ctl=H("div");ctl.style.cssText="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:8px 0 12px;font-size:14.5px;color:var(--mid)";
+ ctl.innerHTML='<label>가로 <select id="mx-x">'+opts("",MXS.x)+'</select></label><label>세로 <select id="mx-y">'+opts("",MXS.y)+'</select></label><label>깊이 <select id="mx-z">'+opts("없음 (2 차원)",MXS.z)+'</select></label><label>색 <select id="mx-c"><option value="_t">주제</option>'+opts("",MXS.c)+'</select></label><label>크기 <select id="mx-s">'+opts("같은 크기",MXS.s)+'</select></label><label><input type="checkbox" id="mx-r"'+(MXS.rank?" checked":"")+'> 이슈 안 순위로 (눈금이 달라도 견줌)</label>';
+ cd.appendChild(ctl);
+ var cv=H("canvas");cv.id="mx-cv";cv.width=880;cv.height=540;cv.style.cssText="display:block;width:100%;max-width:880px;height:auto;margin:6px auto 0;border:1px solid var(--line);border-radius:10px;background:#fff";cd.appendChild(cv);
+ var st=H("div","line1");st.id="mx-st";cd.appendChild(st);var lg=H("div","leg");lg.id="mx-lg";cd.appendChild(lg);
+ var tip=H("div");tip.id="mx-tip";tip.style.cssText="position:fixed;display:none;background:#1c1c1a;color:#fff;font-size:12.5px;padding:6px 10px;border-radius:6px;pointer-events:none;line-height:1.5;z-index:9";cd.appendChild(tip);
+ m.appendChild(cd);
+ [["x","mx-x"],["y","mx-y"],["z","mx-z"],["c","mx-c"],["s","mx-s"]].forEach(function(a){var e=document.getElementById(a[1]);e.value=MXS[a[0]];e.onchange=function(){MXS[a[0]]=e.value;mxDraw()}});
+ document.getElementById("mx-r").onchange=function(e){MXS.rank=e.target.checked;mxDraw()};
+ var dr=null;cv.onmousedown=function(e){dr=[e.clientX,e.clientY]};window.onmouseup=function(){dr=null};
+ window.onmousemove=function(e){if(dr&&MXS.z&&document.getElementById("mx-cv")){MXS.yaw+=(e.clientX-dr[0])*.008;MXS.pitch=Math.max(-1.4,Math.min(1.4,MXS.pitch+(e.clientY-dr[1])*.008));dr=[e.clientX,e.clientY];mxDraw()}};
+ function hit(e){var b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*cv.width/b.width,y=(e.clientY-b.top)*cv.height/b.height;for(var i=0;i<MXS.pts.length;i++){var q=MXS.pts[i];if(Math.pow(q.x-x,2)+Math.pow(q.y-y,2)<=Math.pow(q.r+3,2))return q}return null}
+ cv.onmousemove=function(e){if(dr)return;var q=hit(e);if(!q){tip.style.display="none";return}
+  tip.innerHTML="<b>"+D.issues[q.p.k].label+"</b><br>기사 "+D.issues[q.p.k].n+"건<br>"+mxNeed().map(function(x){return x+(MXS.rank?" (순위)":"")+": "+mxF(q.p.v[x])}).join("<br>")+'<br><span style="opacity:.7">클릭 = 이슈 화면</span>';
+  tip.style.display="block";tip.style.left=(e.clientX+14)+"px";tip.style.top=(e.clientY+14)+"px"};
+ cv.onmouseleave=function(){tip.style.display="none"};
+ cv.onclick=function(e){var q=hit(e);if(q)go("issue",q.p.k)};
+ mxDraw()}
+function mxDraw(){
+ var cv=document.getElementById("mx-cv");if(!cv)return;var g=cv.getContext("2d"),W=cv.width,Hh=cv.height,P=mxPts(),ks=keys(),tops=[];ks.forEach(function(k){if(tops.indexOf(mxTop(k))<0)tops.push(mxTop(k))});
+ g.clearRect(0,0,W,Hh);g.font="12.5px system-ui,'Malgun Gothic',sans-serif";MXS.pts=[];
+ var colorOf,rad=function(){return 4.5},lg="",rk=MXS.rank?" (순위)":"";
+ if(MXS.c!=="_t"){var rc=mxRng(P,MXS.c);colorOf=function(p){return mxRamp((p.v[MXS.c]-rc[0])/(rc[1]-rc[0]))};lg='<span>색 = '+MXS.c+rk+' (파랑 '+mxF(rc[0])+' → 주황 '+mxF(rc[1])+')</span>'}
+ else{colorOf=function(p){return PAL[tops.indexOf(mxTop(p.k))%PAL.length]};lg=tops.map(function(t){return'<span><i style="width:12px;background:'+PAL[tops.indexOf(t)%PAL.length]+'"></i>'+t+'</span>'}).join("")}
+ if(MXS.s){var rs=mxRng(P,MXS.s);rad=function(p){return 3.5+7*(p.v[MXS.s]-rs[0])/(rs[1]-rs[0])};lg+='<span>크기 = '+MXS.s+rk+' ('+mxF(rs[0])+' → '+mxF(rs[1])+')</span>'}
+ document.getElementById("mx-lg").innerHTML=lg;
+ var pr=[[MXS.x,MXS.y]];if(MXS.z)pr.push([MXS.x,MXS.z],[MXS.y,MXS.z]);
+ document.getElementById("mx-st").innerHTML="이슈 "+P.length+" 개 · "+pr.map(function(a){var r=mxSp(P.map(function(p){return p.v[a[0]]}),P.map(function(p){return p.v[a[1]]}));return a[0]+"–"+a[1]+" 순위 상관 ρ <b>"+(r==null?"-":r.toFixed(2))+"</b>"}).join(" · ")+" · 이슈가 16 개뿐이라 ρ 는 거칠다 (판정 아님)";
+ if(!P.length){g.fillStyle="#a9a79f";g.fillText("고른 지표가 모두 있는 이슈가 없음",40,60);return}
+ var rx=mxRng(P,MXS.x),ry=mxRng(P,MXS.y),cl=function(v,r){return Math.max(r[0],Math.min(r[1],v))},placed=[],lab=function(p,x,y){var s=mxShort(p.k).slice(0,10),w=g.measureText(s).width,bx=x+8,by=y-7;if(bx+w>W-4)return;for(var i=0;i<placed.length;i++){var o=placed[i];if(bx<o[0]+o[2]+3&&o[0]<bx+w+3&&by<o[1]+o[3]&&o[1]<by+14)return}placed.push([bx,by,w,14]);g.fillStyle="#3a3935";g.textAlign="left";g.fillText(s,bx,y+4)};
+ if(!MXS.z){var L=70,R=60,T=20,B=54,px=function(v){return L+(v-rx[0])/(rx[1]-rx[0])*(W-L-R)},py=function(v){return Hh-B-(v-ry[0])/(ry[1]-ry[0])*(Hh-T-B)};
+  g.strokeStyle="#e3e1da";g.fillStyle="#a9a79f";
+  for(var i=0;i<=5;i++){var x=L+i/5*(W-L-R),y=Hh-B-i/5*(Hh-T-B);g.beginPath();g.moveTo(x,T);g.lineTo(x,Hh-B);g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();g.textAlign="center";g.fillText(mxF(rx[0]+i/5*(rx[1]-rx[0])),x,Hh-B+18);g.textAlign="right";g.fillText(mxF(ry[0]+i/5*(ry[1]-ry[0])),L-8,y+4)}
+  g.fillStyle="#1c1c1a";g.textAlign="center";g.fillText(MXS.x+rk,(L+W-R)/2,Hh-16);g.save();g.translate(18,(T+Hh-B)/2);g.rotate(-Math.PI/2);g.fillText(MXS.y+rk,0,0);g.restore();
+  P.forEach(function(p){var x=px(p.v[MXS.x]),y=py(p.v[MXS.y]),r=rad(p);g.globalAlpha=.8;g.fillStyle=colorOf(p);g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1;lab(p,x+r-6,y);MXS.pts.push({x:x,y:y,r:r,p:p})});return}
+ var rz=mxRng(P,MXS.z),cy=Math.cos(MXS.yaw),sy=Math.sin(MXS.yaw),cp=Math.cos(MXS.pitch),sp=Math.sin(MXS.pitch),sc=Math.min(W,Hh)*.36,ox=W/2,oy=Hh/2+10;
+ var pj=function(a,b,c){var x=a*2-1,y=b*2-1,z=c*2-1,x1=x*cy+z*sy,z1=-x*sy+z*cy,y1=y*cp-z1*sp,z2=y*sp+z1*cp,f=1/(1+z2*.18);return[ox+x1*sc*f,oy-y1*sc*f,z2]},nn=function(v,r){return(cl(v,r)-r[0])/(r[1]-r[0])};
+ var C=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]].map(function(c){return pj(c[0],c[1],c[2])});
+ g.strokeStyle="#cfcdc5";g.beginPath();[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(function(e){g.moveTo(C[e[0]][0],C[e[0]][1]);g.lineTo(C[e[1]][0],C[e[1]][1])});g.stroke();
+ g.fillStyle="#1c1c1a";g.textAlign="left";g.fillText("가로 "+MXS.x+rk+" ("+mxF(rx[0])+" → "+mxF(rx[1])+")",14,24);g.fillText("세로 "+MXS.y+" ("+mxF(ry[0])+" → "+mxF(ry[1])+")",14,44);g.fillText("깊이 "+MXS.z+" ("+mxF(rz[0])+" → "+mxF(rz[1])+")",14,64);
+ var Q=P.map(function(p){return{p:p,q:pj(nn(p.v[MXS.x],rx),nn(p.v[MXS.y],ry),nn(p.v[MXS.z],rz))}}).sort(function(a,b){return b.q[2]-a.q[2]});
+ Q.forEach(function(o){var r=rad(o.p)/(1+o.q[2]*.18);g.globalAlpha=.8;g.fillStyle=colorOf(o.p);g.beginPath();g.arc(o.q[0],o.q[1],r,0,7);g.fill();g.globalAlpha=1;lab(o.p,o.q[0]+r-6,o.q[1]);MXS.pts.push({x:o.q[0],y:o.q[1],r:r,p:o.p})});
+ MXS.pts.reverse();g.fillStyle="#a9a79f";g.textAlign="right";g.fillText("끌어서 회전",W-14,24)}
+
+/* 12/03 열어보기: 시간 줄을 누르면 그 구간에 든 기사 · 댓글 원문을 아래 서랍에 연다 (읽기만, /drill). 값이 어떤 글에서 나왔는지 스스로 확인하는 용도 */
+var DR=null;
+function isoL(ms){var d=new Date(ms),z=function(n){return("0"+n).slice(-2)};return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"T"+z(d.getHours())+":"+z(d.getMinutes())}
+function isComLab(l){return !!COMT[l]||l.indexOf("보편성")==0||l.indexOf("지지도: ")==0}
+function closeDrill(){var d=document.getElementById("drill");if(d)d.remove();document.getElementById("drill-sp")&&document.getElementById("drill-sp").remove();if(DR&&DR.close)DR.close();DR=null}
+function openDrill(o){DR=o;var sp0=CT(o.lab,{v:o.v});o.sp=sp0;o.kind=o.kind||(sp0?sp0.kind:isComLab(o.lab)?"com":"art");o.sort=sp0&&sp0.kind===o.kind?sp0.sort:"react";
+ var box=document.getElementById("drill");if(!box){box=H("div");box.id="drill";box.style.cssText="position:fixed;left:0;right:0;bottom:0;height:46vh;overflow:auto;background:#fffefb;border-top:2px solid #1c1c1a;box-shadow:0 -6px 22px rgba(0,0,0,.14);z-index:8;padding:12px 32px 18px";document.body.appendChild(box);var sp=H("div");sp.id="drill-sp";sp.style.height="48vh";document.body.appendChild(sp)}
+ drawDrill(box,o)}
+function drawDrill(box,o){box.innerHTML="";var r=D.issues[o.issue],lab=o.lab,tg=lab.indexOf("지지도: ")==0?lab.slice(5):"";
+ var hd=H("div");hd.style.cssText="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap";var b1=H("b","",r.label+" · "+(SUBN[lab]||lab));b1.style.fontSize="16.5px";hd.appendChild(b1);
+ hd.appendChild(H("span","sub",dt(o.a)+" ~ "+dt(o.b)+" 구간 ("+(o.exact?"기사 "+80+"개 단위":o.W+"시간")+") · 이 구간 값 "+UN(lab,o.v)));
+ var x=H("button","","닫기 ✕");x.style.cssText="margin-left:auto;padding:3px 12px;border:1px solid #c9c7bf;border-radius:5px;cursor:pointer;background:#fffefb";x.onclick=closeDrill;hd.appendChild(x);box.appendChild(hd);
+ var ct=H("div");ct.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0";
+ [["art","이 구간 기사"],["com","이 구간 댓글"]].forEach(function(q){var bt=H("button","",q[1]);bt.style.cssText="padding:3px 12px;border:1px solid #c9c7bf;border-radius:5px;cursor:pointer;background:"+(o.kind===q[0]?"#1c1c1a;color:#fff":"#fffefb");bt.onclick=function(){o.kind=q[0];o.sort=o.sp&&o.sp.kind===q[0]?o.sp.sort:"react";drawDrill(box,o)};ct.appendChild(bt)});
+ ct.appendChild(H("span","sub","보기 순서"));var sel=document.createElement("select");(o.sp&&o.sp.kind===o.kind?[[o.sp.sort,"★ 값에 기여한 글: "+o.sp.L]]:[]).concat([["react",o.kind==="com"?"반응(공감+비공감) 많은 순":"댓글 많은 순"],["time","시간순"],["rand","무작위 (고정 씨앗)"]].concat(o.kind==="com"&&o.lab.indexOf("갈등")==0?[["lose","비공감이 이긴 댓글만 (갈등 한 표의 분자)"],["win","공감이 이긴 댓글만"]]:[])).forEach(function(q){var op=document.createElement("option");op.value=q[0];op.textContent=q[1];if(o.sort===q[0])op.selected=true;sel.appendChild(op)});sel.onchange=function(){o.sort=sel.value;drawDrill(box,o)};ct.appendChild(sel);
+ box.appendChild(ct);var body=H("div","sub","불러오는 중...");box.appendChild(body);
+ var q="?i="+encodeURIComponent(o.issue)+"&a="+isoL(o.a)+"&b="+isoL(o.b)+"&kind="+o.kind+"&sort="+o.sort+"&n=30"+(tg&&o.kind==="com"?"&tg="+encodeURIComponent(tg):"")+(o.sp&&o.sp.sg&&o.sort==="dir"?"&sg="+o.sp.sg:"");
+ fetch("/drill"+q).then(function(r){return r.json()}).then(function(d){if(DR!==o||o.kind!==d.kind)return;body.innerHTML="";if(d.error){body.textContent="못 불러옴: "+d.error;return}
+  var sm=H("div","sub");sm.style.marginBottom="6px";var cnt=d.items.length;
+  sm.textContent=d.kind==="art"?"이 구간에 든 기사 "+d.total+"건 중 "+cnt+"건 · 이 기사들에 달린 댓글 "+d.n_com.toLocaleString()+"개":"이 구간에 달린 댓글 "+d.total.toLocaleString()+"개"+(tg?" 중 「"+tg+"」 를 언급한 것":"")+" 중 "+cnt+"개 (공감 · 비공감이 하나라도 있는 것 "+d.n_react.toLocaleString()+"개)";
+  body.appendChild(sm);if(!cnt){body.appendChild(H("div","cell pend","이 구간에는 보여 줄 글이 없다."));return}
+  d.items.forEach(function(it){var row=H("div");row.style.cssText="padding:7px 0;border-top:1px solid #ece9e1;font-size:14.5px;line-height:1.5";
+   if(d.kind==="art"){var a=H("a","",it.ti);a.href=it.u;a.target="_blank";a.rel="noopener";a.style.cssText="color:#1c1c1a;font-weight:600";row.appendChild(a);row.appendChild(H("span","sub","  "+it.s+" · "+dt(ts(it.t))+" · 댓글 "+it.nc+"개"))}
+   else{row.appendChild(document.createTextNode(it.x));var m=H("div","sub");m.style.fontSize="13px";m.appendChild(document.createTextNode(dt(ts(it.t))+" · 공감 "+it.l+" · 비공감 "+it.d+" · 답글 "+it.r+" · 달린 기사 "));var a=H("a","","「"+it.at.slice(0,60)+(it.at.length>60?"…":"")+"」");a.href=it.au;a.target="_blank";a.rel="noopener";a.style.color="#2a78d6";m.appendChild(a);
+    var tags=[];if(lab==="보편성 전체 말"&&it.all)tags.push(["사회 전체 말 있음 (사전)","#2a78d6"]);if(tg){tags.push(it.dir==="+"?["긍정 (사전)","#4f9a6b"]:it.dir==="-"?["부정 (사전)","#c0553b"]:["방향 없음 (사전)","#8a8880"])}
+    tags.forEach(function(t){var tb=H("span","",t[0]);tb.style.cssText="margin-left:8px;padding:0 7px;border-radius:9px;color:#fff;background:"+t[1]+";font-size:12px";m.appendChild(tb)});row.appendChild(m)}
+   body.appendChild(row)});
+  var ft=H("div","sub","제목 · 「기사」 를 누르면 네이버 원문이 새 탭에서 열린다. 위 목록은 구간 전체 중 일부이므로 보기 순서를 '무작위' 로 바꿔 뽑히지 않은 글도 본다."+(tg?" 긍정 · 부정 표시는 감정 말 사전으로 센 것이라 틀릴 수 있다 - 읽어 보고 판단할 것.":"")+(lab==="보편성 전체 말"?" '사회 전체 말 있음' 은 국민 · 우리 사회 · 대한민국 같은 말이 들었다는 표시일 뿐이다.":""));ft.style.marginTop="8px";body.appendChild(ft)}).catch(function(e){body.textContent="못 불러옴: "+e})}
+function shapeBox(issue,mode,host){var bx=H("div");bx.style.cssText="margin-top:8px;font-size:14px;line-height:1.5";host.appendChild(bx);
+ var bt=H("button","","값이 나온 기사 열어보기");bt.style.cssText="padding:3px 12px;border:1px solid #c9c7bf;border-radius:5px;cursor:pointer;background:#fffefb";bx.appendChild(bt);
+ var A=function(it){var a=H("a","",it.ti);a.href=it.u;a.target="_blank";a.rel="noopener";a.style.color="#2a78d6";var w=H("span");w.appendChild(a);w.appendChild(H("span","sub"," "+it.s+" · "+it.t));return w};
+ bt.onclick=function(){bt.disabled=true;bt.textContent="불러오는 중... (처음엔 몇 초)";fetch("/shape?i="+encodeURIComponent(issue)+"&mode="+mode).then(function(r){return r.json()}).then(function(d){bx.innerHTML="";if(d.error){bx.textContent="못 불러옴: "+d.error;return}
+  if(mode==="topics"){bx.appendChild(H("div","sub","이슈 기사 "+d.n.toLocaleString()+"건 중 24건을 한 번 뽑아 묶은 예 (고정 씨앗). 이 한 번의 실효 덩어리 수는 "+d.eff+" 이고, 위 값은 10번 뽑은 평균이라 다를 수 있다. 덩어리마다 중심에 가까운 기사 3건."));
+   d.clusters.forEach(function(c,i){var r=H("div");r.style.cssText="padding:6px 0;border-top:1px solid #ece9e1";r.appendChild(H("b","","덩어리 "+(i+1)+" · 기사 "+c.size+"건"));c.items.forEach(function(it){var l=H("div");l.style.marginLeft="12px";l.appendChild(A(it));r.appendChild(l)});bx.appendChild(r)})}
+  else{bx.appendChild(H("div","sub","이슈 기사 "+d.n.toLocaleString()+"건"+(d.n_used<d.n?" 중 "+d.n_used+"건 (고정 씨앗)":"")+" 의 모든 쌍 평균 거리 "+d.mean+". 거리 0 = 같은 내용, 1 = 아무 관련 없음. 쌍 5개씩 (가까운 · 중간 · 먼)."));
+   [["가장 가까운 쌍",d.near],["중간 쌍",d.mid],["가장 먼 쌍",d.far]].forEach(function(g){bx.appendChild(H("b","",g[0]));g[1].forEach(function(p){var r=H("div");r.style.cssText="padding:5px 0 5px 12px;border-top:1px solid #ece9e1";r.appendChild(H("span","sub","거리 "+p.d+"  "));r.appendChild(A(p.a));r.appendChild(document.createElement("br"));r.appendChild(A(p.b));bx.appendChild(r)})})}
+  }).catch(function(e){bx.textContent="못 불러옴: "+e})}}
+
+// 12/06 시간 화면을 ① ② ③ 에 녹임 (D150 · D151 초안, 승인 대기). 자료 = D.issues[k].trend (multiview_issue_trend.py). ④ 탭은 없앰.
+var MINN=30,BRC=["#3b6ea5","#d0703c","#4f9a5a","#9a5ca5","#c4a12e","#47a3a3"],EMK=["anger","cynic","worry","letdown","distrust","support"],
+ EMN={anger:"분노",cynic:"냉소/경멸",worry:"불안/걱정",letdown:"실망/허탈",distrust:"의심/불신",support:"응원/기대"},
+ EMC={anger:"#c0392b",cynic:"#7d5ba6",worry:"#e0a030",letdown:"#5d7fa3",distrust:"#3d8a62",support:"#3fa7d6"},
+ DTK=["probe","punish","resign","revote","policy","explain","disengage"],DTN={probe:"규명·특검",punish:"처벌·구속",resign:"사퇴·파면",revote:"재투표·무효",policy:"대책·개선",explain:"해명·사과",disengage:"체념·무관심"},DAILY={};
+function dnum(s){return Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5}
+function lifeNums(k){var c=bodyCurve(k),m={};c.days.forEach(function(d,i){m[dnum(d)]=c.art[i]||0});var a=dnum(c.days[0]),b=dnum(c.days[c.days.length-1]),ys=[];for(var x=a;x<=b;x++)ys.push(m[x]||0);
+ var pk=0;ys.forEach(function(v,i){if(v>ys[pk])pk=i});var P=ys[pk],half=null;for(var i=pk+1;i<ys.length;i++)if(ys[i]<=P/2){half=i-pk;break}
+ var re=0,low=false;for(var j=pk+1;j<ys.length;j++){if(ys[j]<P/4)low=true;else if(low&&ys[j]>=P/2){re++;low=false}}
+ return {toPeak:pk,half:half,re:re,P:P}}   // D150: 하루 기사 곡선 (① 과 같은 본문 받은 날), 빈 날 = 0
+function sg1(v){return (v>=0?"+":"−")+Math.abs(v).toFixed(1)}
+function slopeEl(s,unit,lab){var e=H("div","");var sig=s&&(s[1]>0||s[2]<0),up=s&&s[0]>0;e.style.cssText="margin-top:6px;font-size:12.5px;line-height:1.45;color:"+(!s?"#8a8880":sig?(up?"#b0452e":"#2f62a0"):"#6b695f");
+ e.innerHTML=(lab?"<span style='color:#6b695f'>"+lab+"</span><br>":"")+"<b>"+(!s?"시간 변화 -":sig?(up?"↑ 늘어남":"↓ 줄어듦"):"→ 뚜렷한 변화 없음")+"</b>"+(s?" · 하루당 "+sg1(s[0])+unit+"<br><span style='opacity:.75'>95% 구간 "+sg1(s[1])+" ~ "+sg1(s[2])+"</span>":"");e.title="기울기 (D151): 댓글 하나하나의 값을 날짜에 맞춘 직선 기울기, 구간 = 기사 다시 뽑기 200. 오르다 내리는 모양은 0 근처로 나오니 줄 그림으로 본다.";return e}
+function injectTrend(){keys().forEach(function(k){var I=D.issues[k],t=I.trend;if(!t)return;D.issue_time=D.issue_time||{};var IT=D.issue_time[k]||(D.issue_time[k]={});
+  function mk(lab,line,slope){var ds=Object.keys(line||{}).sort(),pts=[],sn=0,sv=0;ds.forEach(function(d){var q=line[d];sn+=q[1];sv+=q[0]*q[1];if(q[1]>=MINN)pts.push({t:d+"T12:00",v:q[0],n:q[1],W:24,a:d+"T00:00",b:d+"T23:59"})});
+   IT[lab]={pts:pts,pv:sn?sv/sn:null,W:24,daily:1,gapH:30,slope:slope,su:"%p"};DAILY[lab]=1;MAINS[lab]=1}
+  EMK.forEach(function(x){mk("정서 "+EMN[x],t.lines["정서:"+x],t.slopes["정서:"+x])});
+  mk("요구 있음",t.lines["요구:있음"],t.slopes["요구:있음"]);DTK.forEach(function(x){mk("요구 "+DTN[x],t.lines["요구:"+x],t.slopes["요구:"+x])});
+  mk("갈등 비공감 우세",t.lines["갈등"],t.slopes["갈등"]);
+  var p=t.slopes["참여도"];if(IT["댓글 흐름"]&&p){IT["댓글 흐름"].slope=p.map(function(b){return (Math.exp(b)-1)*100});IT["댓글 흐름"].su="%";IT["댓글 흐름"].sl="하루 댓글 수"}
+  if(IT["갈등 찬반 균형"]){IT["갈등 찬반 균형"].slope=t.slopes["갈등"];IT["갈등 찬반 균형"].su="%p";IT["갈등 찬반 균형"].sl="비공감 우세 댓글 몫"}});
+ ["#life","#branch","#emo","#side"].forEach(function(x){MAINS[x]=1});
+ SUBN["#life"]="하루 기사 · 댓글";SUBN["#side"]="공감 · 비공감 시소";SUBN["#branch"]="갈래별 하루 기사";SUBN["#emo"]="감정 구성";SUBN["요구 있음"]="요구한 댓글 몫";SUBN["갈등 비공감 우세"]="비공감 우세 댓글 몫";
+ EMK.forEach(function(x){SUBN["정서 "+EMN[x]]=EMN[x]+" 몫"});DTK.forEach(function(x){SUBN["요구 "+DTN[x]]=DTN[x]+" 요구 몫"})}
+function maxRank(k,fn){var ks=keys(),v=fn(k);if(v==null||!isFinite(v))return null;var n=0,r=1;ks.forEach(function(o){var w=fn(o);if(w!=null&&isFinite(w)){n++;if(o!==k&&w>v)r++}});return [r,n]}
+// ② 맞춤 줄: svg (같은 가로축) + 오른쪽 값 칸
+// 12/06 (g) 지표가 세는 단위를 그대로 그린 머리 그림 (불꽃 원칙만 가져옴, 시간 줄은 그대로 메인)
+var SIDEC=["#3b6ea5","#cfcabd","#b0452e"],SIDEN=["공감 우세","반반","비공감 우세"];
+function headBlock(g,k){return g==="참여도"?cpaBlock(k):g==="요구"?demBlock(k):null}
+function hbWrap(){var w=H("div","");w.style.cssText="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:center;margin:10px 0 6px";return w}
+function bigN(v,lab){return "<div><b style='font-size:26px;font-weight:800'>"+v+"</b><div style='color:#8a877c;font-size:12.5px'>"+lab+"</div></div>"}
+// 참여도: 기사마다 댓글 수 (큰 순, 막대 하나 = 기사 하나) + 댓글 절반이 든 지점
+function cpaBlock(k){var t=D.issues[k].trend;if(!t||!t.cpa||!t.cpa.length)return null;var a=t.cpa,n=a.length,S=a.reduce(function(x,y){return x+y},0)||1,mx=a[0]||1,W=620,Hh=170,L=8,B=Hh-26,T=14,acc=0,h50=n;
+ for(var i=0;i<n;i++){acc+=a[i];if(acc>=S/2){h50=i+1;break}}var z=a.filter(function(v){return v===0}).length,X=function(i){return L+(W-2*L)*i/n},o="<path d='M"+X(0)+","+B;
+ a.forEach(function(v,i){var y=(B-(B-T)*v/mx).toFixed(1);o+="L"+X(i).toFixed(1)+","+y+"L"+X(i+1).toFixed(1)+","+y});o+="L"+X(n)+","+B+"Z' fill='"+COL(k)+"' opacity='.85'/>";
+ o+="<rect x='"+X(0)+"' y='"+T+"' width='"+(X(h50)-X(0)).toFixed(1)+"' height='"+(B-T)+"' fill='"+COL(k)+"' opacity='.08'/><line x1='"+X(h50).toFixed(1)+"' x2='"+X(h50).toFixed(1)+"' y1='"+(T-4)+"' y2='"+(B+4)+"' stroke='#1c1c1a' stroke-dasharray='3 3'/>";
+ o+="<text x='"+(X(h50)+6).toFixed(1)+"' y='"+(T+10)+"' font-size='12.5' fill='#1c1c1a' font-weight='700'>← 여기까지 기사 "+h50+"건이 댓글 절반</text>";
+ o+="<line x1='"+L+"' x2='"+(W-L)+"' y1='"+B+"' y2='"+B+"' stroke='#c9c7bf'/><text x='"+L+"' y='"+(B+16)+"' font-size='11.5' fill='#8a877c'>댓글 많은 기사</text><text x='"+(W-L)+"' y='"+(B+16)+"' font-size='11.5' fill='#8a877c' text-anchor='end'>댓글 적은 기사 (막대 하나 = 기사 하나, "+n.toLocaleString()+"건)</text><text x='"+(L+2)+"' y='"+(T-3)+"' font-size='11.5' fill='#8a877c'>최대 "+mx+"개</text>";
+ var w=hbWrap(),f=H("div","");f.innerHTML="<svg viewBox='0 0 "+W+" "+Hh+"' width='100%' style='display:block'>"+o+"</svg>";w.appendChild(f);
+ var s=H("div","");s.style.cssText="font-size:13px;line-height:1.45";s.innerHTML="<div style='display:flex;gap:22px;margin-bottom:8px'>"+bigN(pc0(h50/n)+"%","기사가 댓글 절반")+bigN(pc0(z/n)+"%","댓글 0 기사")+bigN(fN(S/n),"평균 댓글/기사")+"</div><div style='color:#8a877c;font-size:12px'>기사를 댓글 많은 순으로 늘어놓은 그림. 왼쪽이 가파를수록 몇 기사에 댓글이 몰렸다. 수집 기사 · 1 단 댓글만.</div>";w.appendChild(s);return w}
+// 요구: 요구한 댓글의 유형 구성 + 유형마다 댓글 한 줄
+function demBlock(k){var d=D.issues[k].dem;if(!d||!d.types||!d.types.length)return null;var DTC=["#7a4b2a","#b0452e","#d0703c","#c4a12e","#4f9a5a","#3b6ea5","#9a968a"],tot=d.types.reduce(function(x,y){return x+y[2]},0)||1,W=620,o="",x=0;
+ d.types.forEach(function(y){var w=W*y[2]/tot,c=DTC[DTK.indexOf(y[3])]||"#9a968a";o+="<rect x='"+x.toFixed(1)+"' y='4' width='"+Math.max(0,w-1).toFixed(1)+"' height='30' fill='"+c+"'><title>"+gEsc(y[0]+" "+y[2]+"개")+"</title></rect>";if(w>y[0].length*12+44)o+="<text x='"+(x+6).toFixed(1)+"' y='24' font-size='12.5' style='fill:#fff;font-weight:700'>"+gEsc(y[0])+" "+pc0(y[2]/tot)+"%</text>";x+=w});
+ var w=hbWrap(),f=H("div","");f.innerHTML="<svg viewBox='0 0 "+W+" 38' width='100%' style='display:block'>"+o+"</svg>";
+ var ex=H("div","");ex.style.cssText="margin-top:10px;font-size:13px;line-height:1.5";ex.innerHTML=d.types.slice(0,3).map(function(y){var e=((d.ex||{})[y[3]]||[])[0];if(!e)return "";if(typeof e==="string")e={t:e};var q=e.t.replace(/\s+/g," ");if(q.length>90)q=q.slice(0,90)+"…";var qh=gEsc(q);if(e.w)qh=qh.replace(gEsc(e.w),"<b style='background:#f3ecd9'>"+gEsc(e.w)+"</b>");
+  return "<div style='display:grid;grid-template-columns:86px 1fr;gap:8px;padding:3px 0;border-bottom:1px solid #eeebe2'><b style='color:"+(DTC[DTK.indexOf(y[3])]||"#555")+"'>"+gEsc(y[0])+"</b><span style='color:#3d3c38'>“"+qh+"”"+(e.tier>0?" <span style='color:#a35a00;font-size:11.5px' title='낱말 바로 뒤에 요구 어미가 없고 같은 문장 다른 곳에 요구 말이 있어 센 댓글'>느슨한 근거</span>":"")+"</span></div>"}).join("");f.appendChild(ex);w.appendChild(f);
+ var s=H("div","");s.style.cssText="font-size:13px;line-height:1.45";s.innerHTML="<div style='display:flex;gap:22px;margin-bottom:8px'>"+bigN(pc0(d.share,1)+"%","요구한 댓글")+bigN(tot.toLocaleString(),"요구 댓글 수")+bigN(gEsc(d.types[0][0]),"가장 많은 요구")+"</div><div style='color:#8a877c;font-size:12px'>막대 = 요구한 댓글만의 유형 구성 (요구 사전, 사람 대조 전 초벌). 따옴표 = 그 유형으로 센 근거 문장 (진한 낱말 = 걸린 유형 낱말, 바로 뒤에 요구 어미가 붙은 예 먼저). 유형 낱말 바로 뒤 요구 어미는 요구 댓글의 약 절반뿐, 나머지는 같은 문장 다른 곳의 요구 말로 센 것. 하루 줄은 아래 '하루 줄' 에.</div>";w.appendChild(s);return w}
+// 생애 표시: 정점 · 반감 · 재점화 날 (lifeNums 와 같은 규칙)
+function lifeMarks(k){var c=bodyCurve(k),m={};c.days.forEach(function(d,i){m[dnum(d)]=c.art[i]||0});var a=dnum(c.days[0]),b=dnum(c.days[c.days.length-1]),ys=[];for(var x=a;x<=b;x++)ys.push(m[x]||0);
+ var pk=0;ys.forEach(function(v,i){if(v>ys[pk])pk=i});var P=ys[pk],half=null,re=[],low=false;for(var i=pk+1;i<ys.length;i++)if(ys[i]<=P/2){half=i;break}
+ for(var j=pk+1;j<ys.length;j++){if(ys[j]<P/4)low=true;else if(low&&ys[j]>=P/2){re.push(j);low=false}}var d0=ts(c.days[0]);return {d0:d0,pk:pk,half:half,re:re,P:P,ys:ys}}
+var CUSTOM={
+ "#life":{svg:function(k,t0,t1,col){var h=190,o=rowSvg(h,t0,t1),s=o[0],X=o[1],c=bodyCurve(k),t=D.issues[k].trend,B=h-16,T=18,am=1,cm=1,out=[0,0];
+   c.days.forEach(function(d,i){var x=ts(d);if(x>=t0&&x<t1)am=Math.max(am,c.art[i]);else out[x<t0?0:1]+=c.art[i]});
+   c.days.forEach(function(d,i){var x=ts(d);if(x<t0||x>=t1)return;var x0=X(x),w=Math.max(1,X(x+DAY)-x0-2),y=B-(B-T)*c.art[i]/am;s.appendChild(E("rect",{x:x0+1,y:y,width:w,height:B-y,fill:d===c.peak_day?col:"#d9d4c4"}))});
+   if(t){var ds=Object.keys(t.com_day).sort();ds.forEach(function(d){cm=Math.max(cm,t.com_day[d])});var p="";ds.forEach(function(d,i){var x=X(ts(d)+DAY/2);if(x<TL||x>TW-TR)return;p+=(p?"L":"M")+x.toFixed(1)+","+(B-(B-T)*t.com_day[d]/cm).toFixed(1)});
+    s.appendChild(E("path",{d:p,fill:"none",stroke:"#1c1c1a","stroke-width":2}));s.appendChild(E("text",{x:TW-TR-4,y:11,"text-anchor":"end","font-size":12,style:"fill:#1c1c1a;font-weight:600"},"— 하루 댓글 (최대 "+cm.toLocaleString()+")"))}
+   s.appendChild(E("text",{x:TL+4,y:11,"font-size":12,style:"fill:#3d3c38;font-weight:600"},"▮ 하루 기사 수 (최대 "+am+") · 정점 · 반감 (정점 절반 아래로) · 재점화 (1/4 아래로 식었다가 절반 넘게 다시) 를 그림에 표시"));
+   var LM=lifeMarks(k),dx=function(i){return LM.d0+i*DAY},yv=function(v){return B-(B-T)*v/am},lb=function(x,y,tx,c){s.appendChild(E("text",{x:x,y:y,"text-anchor":"middle","font-size":12.5,style:"fill:"+(c||"#1c1c1a")+";font-weight:700;paint-order:stroke;stroke:#fbfaf6;stroke-width:4px"},tx))};
+   if(dx(LM.pk)>=t0&&dx(LM.pk)<t1){var px=X(dx(LM.pk)+DAY/2);var pw=(X(dx(LM.pk)+DAY)-X(dx(LM.pk)))/2;s.appendChild(E("text",{x:px+pw+4,y:yv(LM.P)+12,"font-size":12.5,style:"fill:"+col+";font-weight:700;paint-order:stroke;stroke:#fbfaf6;stroke-width:4px"},"◀ 정점 +"+LM.pk+"일"));
+    if(LM.half!=null){var hx=X(dx(LM.half)+DAY/2),hy=yv(LM.P/2);s.appendChild(E("path",{d:"M"+px+","+hy+"H"+hx+"M"+px+","+(hy-5)+"v10M"+hx+","+(hy-5)+"v10",stroke:"#1c1c1a","stroke-width":1.5,fill:"none"}));lb((px+hx)/2,hy-7,"반감 "+(LM.half-LM.pk)+"일")}}
+   LM.re.forEach(function(i){var x=dx(i);if(x<t0||x>=t1)return;var cx=X(x+DAY/2);s.appendChild(E("path",{d:"M"+cx+","+(B+2)+"l-6,10h12z",fill:"#b0452e"}));lb(cx,yv(LM.ys[i])-6,"재점화","#b0452e")});
+   if(out[0]||out[1])s.appendChild(E("text",{x:TL+4,y:B-4,"font-size":11,style:"fill:#8a877c"},(out[0]?"이 축 앞 기사 "+out[0]+"건 ":"")+(out[1]?"· 뒤 "+out[1]+"건 ":"")+"(전체 곡선은 ①)"));return s},
+  val:function(k,vv){var L=lifeNums(k),r1=maxRank(k,function(o){return lifeNums(o).toPeak}),r2=maxRank(k,function(o){return lifeNums(o).half});
+   vv.innerHTML="첫 기사부터 정점 <b>"+L.toPeak+"일</b><br>절반으로 식기까지 <b>"+(L.half==null?"안 식음":L.half+"일")+"</b><br>다시 붙음 <b>"+L.re+"번</b><br><span style='font-size:12px;color:#8a877c'>정점 하루 기사 "+L.P+"건"+(r2?" · 식는 데 "+r2[1]+"개 중 "+r2[0]+"번째로 김":"")+"</span>"}},
+ "#branch":{svg:function(k,t0,t1,col){var h=150,o=rowSvg(h,t0,t1),s=o[0],X=o[1],t=D.issues[k].trend,B=h-16,T=16;if(!t)return null;var bd=t.branch_day,gs=Object.keys(bd),tot={},bm=1;
+   gs.forEach(function(g){Object.keys(bd[g]).forEach(function(d){tot[d]=(tot[d]||0)+bd[g][d];bm=Math.max(bm,tot[d])})});var acc={};
+   gs.forEach(function(g,gi){Object.keys(bd[g]).forEach(function(d){var x=ts(d);if(x<t0||x>=t1)return;var v=bd[g][d],b0=acc[d]||0,x0=X(x),w=Math.max(1,X(x+DAY)-x0-2);s.appendChild(E("rect",{x:x0+1,y:B-(B-T)*(b0+v)/bm,width:w,height:(B-T)*v/bm,fill:BRC[gi%6]}));acc[d]=b0+v});
+    var fx=ts(t.branch_first[g]);if(fx>=t0&&fx<t1){var cx=X(fx+DAY/2);s.appendChild(E("path",{d:"M"+cx+","+(B+1)+"l-5,8h10z",fill:BRC[gi%6]}))}});
+   s.appendChild(E("text",{x:TL+4,y:11,"font-size":12,style:"fill:#3d3c38;font-weight:600"},"갈래별 하루 기사 (최대 "+bm+") · ▲ 갈래가 처음 나온 날"));return s},
+  val:function(k,vv){var I=D.issues[k],t=I.trend,nm={};(I.branches||[]).forEach(function(b){nm[b.g]=b.이름});var v=I.vals["갈래 수"];vv.innerHTML="갈래 수 <b>"+(v==null?"-":f(v,1))+"</b> <span style='font-size:12px;color:#8a877c'>(유효 쟁점 수)</span>";
+   if(t)Object.keys(t.branch_day).forEach(function(g,gi){var d=H("div","");d.style.cssText="font-size:12.5px;line-height:1.35;margin-top:2px";d.innerHTML="<span style='color:"+BRC[gi%6]+"'>■</span> "+(nm[g]||"갈래 "+g)+" <span style='color:#8a877c'>"+md(t.branch_first[g])+"~</span>";vv.appendChild(d)})}},
+ "#side":{svg:function(k,t0,t1,col){var t=D.issues[k].trend;if(!t||!t.side)return null;var h=170,o=rowSvg(h,t0,t1),s=o[0],X=o[1],T=18,B=h-10,M=(T+B)/2,R=(B-T)/2;
+   s.appendChild(E("line",{x1:TL,x2:TW-TR,y1:M,y2:M,stroke:"#1c1c1a","stroke-width":1}));
+   Object.keys(t.side).forEach(function(d){var v=t.side[d],n=v[0]+v[1]+v[2],x=ts(d);if(n<MINN||x<t0||x>=t1)return;var x0=X(x)+1,w=Math.max(1,X(x+DAY)-X(x)-2),p=v[0]/n,z=v[1]/n,q=v[2]/n;
+    [[M-R*(p+z/2),R*p,0],[M-R*z/2,R*z,1],[M+R*z/2,R*q,2]].forEach(function(r){var rc=E("rect",{x:x0,y:r[0],width:w,height:Math.max(0,r[1]),fill:SIDEC[r[2]]}),tt=E("title",{});tt.textContent=md(d)+" · "+SIDEN[r[2]]+" "+pc0(v[r[2]]/n)+"% ("+v[r[2]]+"개 / 반응 댓글 "+n+")";rc.appendChild(tt);s.appendChild(rc)})});
+   s.appendChild(E("text",{x:TL+4,y:11,"font-size":12,style:"fill:#3d3c38;font-weight:600"},"그날 반응 댓글 (공감 + 비공감 1 이상) 의 갈림: 위 = 공감 우세, 아래 = 비공감 우세, 가운데 회색 = 반반 (막대 하나 = 하루, "+MINN+"개 이상인 날)"));return s},
+  val:function(k,vv){var t=D.issues[k].trend,c=[0,0,0];Object.keys((t&&t.side)||{}).forEach(function(d){t.side[d].forEach(function(v,i){c[i]+=v})});var n=c[0]+c[1]+c[2]||1,IT=D.issue_time[k]||{};
+   vv.innerHTML=c.map(function(v,i){return "<div style='font-size:13px'><span style='color:"+SIDEC[i]+"'>■</span> "+SIDEN[i]+" <b>"+pc0(v/n)+"%</b></div>"}).join("")+"<div style='font-size:12px;color:#8a877c'>반응 댓글 "+n.toLocaleString()+"개</div>";
+   if(IT["갈등 비공감 우세"])vv.appendChild(slopeEl(IT["갈등 비공감 우세"].slope,"%p","비공감 우세 몫"))}},
+ "#emo":{svg:function(k,t0,t1,col){var h=190,o=rowSvg(h,t0,t1),s=o[0],X=o[1],IT=D.issue_time[k]||{},B=h-16,T=16,days={};
+   EMK.forEach(function(x){var L=IT["정서 "+EMN[x]];(L&&L.pts||[]).forEach(function(p){(days[p.t.slice(0,10)]=days[p.t.slice(0,10)]||{})[x]=p.v})});
+   Object.keys(days).forEach(function(d){var x=ts(d);if(x<t0||x>=t1)return;var x0=X(x),w=Math.max(1,X(x+DAY)-x0-2),acc=0;
+    EMK.concat(["etc"]).forEach(function(e){var v=e==="etc"?Math.max(0,1-acc):(days[d][e]||0),rc=E("rect",{x:x0+1,y:B-(B-T)*(acc+v),width:w,height:(B-T)*v,fill:e==="etc"?"#e4e1d8":EMC[e]}),tt=E("title",{});tt.textContent=md(d)+" · "+(e==="etc"?"그 밖":EMN[e])+" "+pc(v);rc.appendChild(tt);s.appendChild(rc);acc+=v})});
+   s.appendChild(E("text",{x:TL+4,y:11,"font-size":12,style:"fill:#3d3c38;font-weight:600"},"그날 댓글의 1순위 감정 구성 (막대 하나 = 하루, 댓글 "+MINN+"개 이상인 날)"));return s},
+  val:function(k,vv){var IT=D.issue_time[k]||{},top=EMK.map(function(x){return [x,(IT["정서 "+EMN[x]]||{}).pv]}).filter(function(z){return z[1]!=null}).sort(function(a,b){return b[1]-a[1]});
+   var sl=EMK.map(function(x){return [x,(IT["정서 "+EMN[x]]||{}).slope]}).filter(function(z){return z[1]&&(z[1][1]>0||z[1][2]<0)}).sort(function(a,b){return Math.abs(b[1][0])-Math.abs(a[1][0])});
+   vv.innerHTML=top.length?"1순위 감정 <b style='color:"+EMC[top[0][0]]+"'>"+EMN[top[0][0]]+" "+pc(top[0][1])+"</b>":"-";
+   if(sl.length)vv.appendChild(slopeEl(sl[0][1],"%p","가장 크게 바뀐 감정: "+EMN[sl[0][0]]));else vv.appendChild(slopeEl([0,-1,1],"%p","감정 구성"));
+   var lg=H("div","");lg.style.cssText="font-size:12px;line-height:1.5;margin-top:6px";lg.innerHTML=EMK.map(function(x){return "<span style='white-space:nowrap;margin-right:8px'><span style='color:"+EMC[x]+"'>■</span> "+EMN[x]+"</span>"}).join(" ");vv.appendChild(lg)}}};
+// ② 맨 위 점수판 (12/06 개발자: 글보다 숫자, 그림은 실제 구조를 담을 때만). 칸 = 큰 숫자 + 실제 값 그림 + 이슈 사이 위치 점 + 기울기 화살표.
+function gEsc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function pc0(v,d){return v==null?"-":(v*100).toFixed(d||0)}
+function rankStrip(k,fn){var vs=[];keys().forEach(function(o){var v=null;try{v=fn(o)}catch(e){}if(v!=null&&isFinite(v))vs.push([o,v])});if(vs.length<2)return null;
+ var lo=Infinity,hi=-Infinity;vs.forEach(function(x){lo=Math.min(lo,x[1]);hi=Math.max(hi,x[1])});var sp=hi-lo||1,me=null,d=H("div","");d.style.cssText="position:relative;height:12px;margin-top:8px;border-bottom:1px solid #e0dccf";
+ vs.forEach(function(x){var on=x[0]===k,i=H("i","");if(on)me=x;i.style.cssText="position:absolute;left:"+(4+92*(x[1]-lo)/sp)+"%;bottom:"+(on?-5:-3)+"px;width:"+(on?10:6)+"px;height:"+(on?10:6)+"px;border-radius:50%;transform:translateX(-50%);background:"+(on?COL(k):"#d3cfc3")+(on?";outline:2px solid #fbfaf6;z-index:1":"");i.title=x[0];d.appendChild(i)});
+ var w=H("div","");w.appendChild(d);if(me){var t=H("div","",vs.length+"개 중 "+(vs.filter(function(x){return x[1]>me[1]}).length+1)+"위 (큰 순)");t.style.cssText="font-size:11.5px;color:#8a877c;margin-top:5px";w.appendChild(t)}
+ w.title="점 하나 = 이슈 하나, 왼쪽이 가장 작음. 색 점 = 이 이슈";return w}
+function arrowEl(s,unit,lab){var e=H("div","");if(!s)return e;var sig=s[1]>0||s[2]<0,up=s[0]>0;e.style.cssText="font-size:12.5px;font-weight:600;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:"+(sig?(up?"#b0452e":"#2f62a0"):"#8a877c");
+ e.textContent=sig?(up?"↑ ":"↓ ")+(lab?lab+" ":"")+sg1(s[0])+unit+"/일":"→ "+(lab?lab+" ":"")+"뚜렷한 변화 없음";e.title="하루당 기울기, 95% 구간 "+sg1(s[1])+" ~ "+sg1(s[2])+unit+" (D151)";return e}
+function svgBox(html,w,h,tip,ar){var d=H("div","");d.style.cssText="margin-top:8px;height:"+h+"px";d.innerHTML="<svg viewBox='0 0 "+w+" "+h+"' width='100%' height='"+h+"' preserveAspectRatio='"+(ar||"none")+"' style='display:block'>"+html+"</svg>";if(tip)d.title=tip;return d}
+function dayBars(ds,vs,hi,col){var n=ds.length;if(!n)return "";var mx=Math.max.apply(null,vs.concat([1])),bw=120/n,o="";vs.forEach(function(v,i){var h=30*v/mx;o+="<rect x='"+(i*bw+bw*.12).toFixed(2)+"' y='"+(32-h).toFixed(2)+"' width='"+(bw*.76).toFixed(2)+"' height='"+Math.max(h,.6).toFixed(2)+"' fill='"+(i===hi?col:"#cfcabb")+"'/>"});return o}
+function lifeGlyph(k,col){var c=bodyCurve(k),m={};c.days.forEach(function(d,i){m[dnum(d)]=c.art[i]||0});var a=dnum(c.days[0]),b=dnum(c.days[c.days.length-1]),ds=[],ys=[];for(var x=a;x<=b;x++){ds.push(x);ys.push(m[x]||0)}
+ var pk=0;ys.forEach(function(v,i){if(v>ys[pk])pk=i});return svgBox(dayBars(ds,ys,pk,col),120,32,"하루 기사 수 (막대 하나 = 하루, 진한 막대 = 정점)")}
+function partGlyph(k,col){var t=D.issues[k].trend;if(!t)return null;var ds=Object.keys(t.com_day).sort(),a=dnum(ds[0]),b=dnum(ds[ds.length-1]),m={},xs=[],ys=[];ds.forEach(function(d){m[dnum(d)]=t.com_day[d]});for(var x=a;x<=b;x++){xs.push(x);ys.push(m[x]||0)}
+ var pk=0;ys.forEach(function(v,i){if(v>ys[pk])pk=i});return svgBox(dayBars(xs,ys,pk,col),120,32,"하루 댓글 수 (수집 기사)")}
+function shareBar(parts,tip){var o="",x=0;parts.forEach(function(p){var w=120*p[0];o+="<rect x='"+x.toFixed(2)+"' y='6' width='"+Math.max(0,w-.6).toFixed(2)+"' height='14' fill='"+p[1]+"'><title>"+gEsc(p[2])+"</title></rect>";x+=w});return svgBox(o,120,26,tip)}
+function waffle(parts){var cells=[];parts.forEach(function(p){for(var i=0;i<Math.round(p[0]*50);i++)cells.push(p)});cells=cells.slice(0,50);while(cells.length<50)cells.push(parts[parts.length-1]);
+ var o="";cells.forEach(function(p,i){o+="<rect x='"+((i%25)*4.8+.4).toFixed(1)+"' y='"+(Math.floor(i/25)*15+1)+"' width='4' height='13' rx='.8' fill='"+p[1]+"'><title>"+gEsc(p[2])+"</title></rect>"});return svgBox(o,120,30,"댓글 50 칸, 1순위 감정 몫대로 칠함","xMinYMid meet")}
+// 파급력 불꽃: 가운데 = 핵심 갈래 (거리 0), 불티 = 갈래, 뻗은 길이 = 핵심에서 거리, 불티 크기 = 기사 수, 색 = 아래 '갈래별 하루 기사' 줄과 같은 색 (그 줄에 없는 작은 갈래는 회색), 터지는 차례 = 처음 나온 날. 거리 못 잰 갈래는 아래로 떨어진 불티.
+function fwParts(k){var I=D.issues[k],t=I.trend||{},bs=(I.branches||[]).slice(),gk=Object.keys(t.branch_day||{}),bf=t.branch_first||{},c=bodyCurve(k),d0=c.days&&c.days.length?dnum(c.days[0]):null;
+ bs.forEach(function(b){var gi=gk.indexOf(String(b.g));b.col=gi<0?"#b9b4a6":BRC[gi%6];var f=bf[String(b.g)];b.day=f&&d0!=null?dnum(f)-d0:null});
+ var core=bs.filter(function(b){return b.거리===0})[0]||bs[0],rays=bs.filter(function(b){return b!==core&&b.거리!=null}).sort(function(a,b){return ((a.day==null?99:a.day)-(b.day==null?99:b.day))||b.n-a.n}),fall=bs.filter(function(b){return b!==core&&b.거리==null});
+ rays.forEach(function(r,i){r.a=-Math.PI/2+(i+.5)*2*Math.PI/rays.length});return {core:core,rays:rays,fall:fall,mx:Math.max.apply(null,bs.map(function(b){return b.n}).concat([1]))}}
+function fwSvg(k,W,Hh,big){var P=fwParts(k);if(!P.core)return "";var cx=W/2,cy=Hh*(big?.45:.5),R=Math.min(W/2-(big?110:4),Hh*(big?.4:.46)),rad=function(n){return (big?3:1.2)+(big?13:3.2)*Math.sqrt(n/P.mx)},o="";
+ if(big)[.25,.5,.75,1].forEach(function(q){o+="<circle cx='"+cx+"' cy='"+cy+"' r='"+(R*q).toFixed(1)+"' fill='none' stroke='#e0dccf' stroke-dasharray='2 4'/><text x='"+(cx+3)+"' y='"+(cy-R*q-3).toFixed(1)+"' font-size='11' fill='#a09c90'>거리 "+q+"</text>"});
+ P.rays.forEach(function(r){var L=R*r.거리,ex=cx+Math.cos(r.a)*L,ey=cy+Math.sin(r.a)*L,g="",K=big?12:5;for(var j=1;j<=K;j++){var tt=j/(K+1);g+="<circle cx='"+(cx+Math.cos(r.a)*L*tt).toFixed(1)+"' cy='"+(cy+Math.sin(r.a)*L*tt).toFixed(1)+"' r='"+(big?1.5:.7)+"' fill='"+r.col+"' opacity='"+(.2+.6*tt).toFixed(2)+"'/>"}
+  g+="<circle cx='"+ex.toFixed(1)+"' cy='"+ey.toFixed(1)+"' r='"+rad(r.n).toFixed(1)+"' fill='"+r.col+"'><title>"+gEsc(r.이름+" · 기사 "+r.n+"건 · 거리 "+r.거리.toFixed(2)+(r.day!=null?" · +"+r.day+"일 처음":""))+"</title></circle>";
+  if(big){var rt=Math.cos(r.a)>=0;g+="<text x='"+(ex+(rt?1:-1)*(rad(r.n)+5)).toFixed(1)+"' y='"+(ey+4).toFixed(1)+"' text-anchor='"+(rt?"start":"end")+"' font-size='12.5' fill='#3d3c38' style='paint-order:stroke;stroke:#fbfaf6;stroke-width:4px'>"+gEsc(r.이름)+(r.day!=null?" +"+r.day+"일":"")+"</text>"}
+  o+="<g class='fwray' style='transform-origin:"+cx+"px "+cy+"px;animation-delay:"+(big?((r.day==null?4:r.day)*.35+.1).toFixed(2):0)+"s'>"+g+"</g>"});
+ if(0)P.fall.forEach(function(b,i){var x=cx+(i-(P.fall.length-1)/2)*(big?30:7),y=Hh-(big?14:4);o+="<line x1='"+x+"' y1='"+(cy+rad(P.core.n)+4)+"' x2='"+x+"' y2='"+y+"' stroke='#d3cfc3' stroke-dasharray='1 3'/><circle cx='"+x+"' cy='"+y+"' r='"+(rad(b.n)*.7).toFixed(1)+"' fill='#c9c4b6'><title>"+gEsc(b.이름+" · 기사 "+b.n+"건 · 거리 못 잼")+"</title></circle>"});
+ if(big&&P.rays.length>1){var ar=R*1.12,a0=-Math.PI/2+.3,a1=-Math.PI/2+.75;o+="<path d='M"+(cx+Math.cos(a0)*ar).toFixed(1)+","+(cy+Math.sin(a0)*ar).toFixed(1)+"A"+ar+","+ar+" 0 0 1 "+(cx+Math.cos(a1)*ar).toFixed(1)+","+(cy+Math.sin(a1)*ar).toFixed(1)+"' fill='none' stroke='#8a877c' stroke-width='1.2' marker-end='url(#fwar)'/><defs><marker id='fwar' markerWidth='7' markerHeight='7' refX='5' refY='3.5' orient='auto'><path d='M0,0L7,3.5L0,7z' fill='#8a877c'/></marker></defs><text x='"+(cx+Math.cos(a1)*ar+8).toFixed(1)+"' y='"+(cy+Math.sin(a1)*ar).toFixed(1)+"' font-size='11' fill='#8a877c'>처음 나온 차례</text>"}
+ var c=P.core;o+="<circle cx='"+cx+"' cy='"+cy+"' r='"+(rad(c.n)+(big?5:1.5)).toFixed(1)+"' fill='"+c.col+"' opacity='.18'/><circle cx='"+cx+"' cy='"+cy+"' r='"+rad(c.n).toFixed(1)+"' fill='"+c.col+"' stroke='#1c1c1a' stroke-width='"+(big?1.5:.8)+"'><title>"+gEsc("핵심: "+c.이름+" · 기사 "+c.n+"건")+"</title></circle>";
+ if(big)o+="<text x='"+cx+"' y='"+(cy+rad(c.n)+17).toFixed(1)+"' text-anchor='middle' font-size='12.5' font-weight='700' fill='#1c1c1a' style='paint-order:stroke;stroke:#fbfaf6;stroke-width:4px'>"+gEsc(c.이름)+" (핵심)</text>";return o}
+function fwLine(P){var W=620,Hh=120,L=40,R=W-40,Y=50,X=function(d){return L+(R-L)*d},rad=function(n){return 4+13*Math.sqrt(n/P.mx)},o="<line x1='"+X(0)+"' x2='"+X(1)+"' y1='"+Y+"' y2='"+Y+"' stroke='#c9c7bf'/>";
+ [0,.25,.5,.75,1].forEach(function(q){o+="<line x1='"+X(q)+"' x2='"+X(q)+"' y1='"+(Y-4)+"' y2='"+(Y+4)+"' stroke='#c9c7bf'/><text x='"+X(q)+"' y='"+(Y+48)+"' font-size='11' fill='#a09c90' text-anchor='middle'>거리 "+q+"</text>"});
+ [P.core].concat(P.rays).forEach(function(b,i){var d=b===P.core?0:b.거리;var dn=i%2==0,ty=dn?Y-rad(b.n)-6:Y+rad(b.n)+16,tx=b===P.core?X(0)-rad(b.n):X(d);o+="<circle cx='"+X(d).toFixed(1)+"' cy='"+Y+"' r='"+rad(b.n).toFixed(1)+"' fill='"+b.col+"'"+(b===P.core?" stroke='#1c1c1a' stroke-width='1.5'":"")+"><title>"+gEsc(b.이름+" · 기사 "+b.n+"건")+"</title></circle><text x='"+tx.toFixed(1)+"' y='"+ty.toFixed(1)+"' font-size='12.5' text-anchor='"+(b===P.core?"start":d>.85?"end":"middle")+"' fill='#3d3c38' font-weight='"+(b===P.core?700:400)+"'>"+gEsc(b.이름+(b===P.core?" (핵심)":""))+"</text>"});
+ return "<svg viewBox='0 0 "+W+" "+Hh+"' width='100%' style='display:block'>"+o+"</svg>"}
+function fwBlock(k){var I=D.issues[k];if(!I.branches||!I.branches.length)return null;if(!document.getElementById("fwcss")){var st=H("style","","@keyframes fwg{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}.fwray{transform-box:view-box;animation:fwg .9s cubic-bezier(.2,.8,.2,1) both}@media(prefers-reduced-motion:reduce){.fwray{animation:none}}");st.id="fwcss";document.head.appendChild(st)}
+ var w=H("div","");w.style.cssText="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:center;margin:10px 0 4px";var f=H("div","");var P=fwParts(k);f.innerHTML=P.rays.length>=3?"<svg viewBox='0 0 620 360' width='100%' style='display:block;max-height:380px'>"+fwSvg(k,620,360,true)+"</svg>":fwLine(P);w.appendChild(f);
+ var P=P,ds=P.rays.map(function(r){return r.거리}),s=H("div","");s.style.cssText="font-size:13px;line-height:1.45";
+ s.innerHTML="<div style='display:flex;gap:22px;margin-bottom:8px'><div><b style='font-size:26px;font-weight:800'>"+f1(I.vals["갈래 수"])+"</b><div style='color:#8a877c'>갈래 (유효)</div></div><div><b style='font-size:26px;font-weight:800'>"+(ds.length?Math.max.apply(null,ds).toFixed(2):"-")+"</b><div style='color:#8a877c'>가장 먼 거리</div></div><div><b style='font-size:26px;font-weight:800'>"+(I.branches.length)+"</b><div style='color:#8a877c'>가지</div></div></div>"+
+  [P.core].concat(P.rays,P.fall).map(function(b){return "<div style='display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:8px;padding:3px 0;border-bottom:1px solid #eeebe2'><span style='width:10px;height:10px;border-radius:50%;margin-top:4px;background:"+b.col+"'></span><span>"+gEsc(b.이름)+"</span><span style='color:#8a877c;white-space:nowrap'>"+b.n+"건</span><span style='color:#8a877c;white-space:nowrap'>"+(b===P.core?"핵심":b.거리==null?"거리 없음":"거리 "+b.거리.toFixed(2))+"</span></div>"}).join("")+
+  "<div style='color:#8a877c;margin-top:6px;font-size:12px'>뻗은 길이 = 핵심 갈래에서 떨어진 거리 (키워드 거리), 불티 크기 = 기사 수, 색 = 아래 '갈래별 하루 기사' 줄 색, 터지는 차례 = 처음 나온 날. 시계 방향 = 처음 나온 차례 (맨 위부터). 거리를 못 잰 갈래는 목록에만. 갈래가 셋 이하면 불꽃 대신 거리 한 줄. 수집 기사만.</div>";
+ w.appendChild(s);return w}
+function f1(v){return v==null?"-":(+v).toFixed(1)}
+function tiles(k){var I=D.issues[k],IT=D.issue_time[k]||{},L=lifeNums(k),col=COL(k),w=H("div","");w.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));border-top:2px solid #1c1c1a;border-bottom:1px solid #e0dccf;margin:12px 0 6px";
+ var pv=function(o,lab){var x=(D.issue_time[o]||{})[lab];return x?x.pv:null},
+  emo=EMK.map(function(x){return [x,pv(k,"정서 "+EMN[x]),(IT["정서 "+EMN[x]]||{}).slope]}).filter(function(z){return z[1]!=null}).sort(function(a,b){return b[1]-a[1]}),
+  emc=emo.filter(function(z){return z[2]&&(z[2][1]>0||z[2][2]<0)}).sort(function(a,b){return Math.abs(b[2][0])-Math.abs(a[2][0])})[0],
+  dty=DTK.map(function(x){return [x,pv(k,"요구 "+DTN[x])||0]}).sort(function(a,b){return b[1]-a[1]}),dsum=dty.reduce(function(s,x){return s+x[1]},0),
+  DTC=["#7a4b2a","#b0452e","#d0703c","#c4a12e","#4f9a5a","#3b6ea5","#9a968a"],
+  cf=pv(k,"갈등 비공감 우세"),pa=PV(k,"참여도"),ds=(I.branches||[]).map(function(b){return b.거리}).filter(function(x){return x!=null&&x>0});
+ var T=[
+  ["이슈 생애","g-이슈 생애","+"+L.toPeak,"일 정점까지","반감 "+(L.half==null?"안 식음":L.half+"일")+" · 재점화 "+L.re+"번",lifeGlyph(k,col),null,rankStrip(k,function(o){return lifeNums(o).toPeak})],
+  ["참여도","g-참여도",pa==null?"-":fN(Math.exp(pa)-1),"댓글/기사","하루 댓글 수 ↓",partGlyph(k,col),IT["댓글 흐름"]&&arrowEl(IT["댓글 흐름"].slope,"%",""),rankStrip(k,function(o){return PV(o,"참여도")})],
+  ["갈등","g-갈등",pc0(cf),"% 비공감 우세","찬반 균형 "+f(PV(k,"갈등 찬반 균형"),2)+" (1 = 반반)",cf==null?null:shareBar([[cf,"#b0452e","비공감 우세 "+pc0(cf)+"%"],[1-cf,"#e4e0d4","그 밖 "+pc0(1-cf)+"%"]],"반응 1 이상 댓글 중 비공감 > 공감 몫"),IT["갈등 비공감 우세"]&&arrowEl(IT["갈등 비공감 우세"].slope,"%p",""),rankStrip(k,function(o){return pv(o,"갈등 비공감 우세")})],
+  ["정서","g-정서",emo.length?pc0(emo[0][1]):"-",emo.length?"% "+EMN[emo[0][0]]:"","1순위 감정 몫 (댓글)",emo.length?waffle(emo.map(function(z){return [z[1],EMC[z[0]],EMN[z[0]]+" "+pc0(z[1])+"%"]}).concat([[Math.max(0,1-emo.reduce(function(s,z){return s+z[1]},0)),"#e4e0d4","그 밖"]])):null,emc?arrowEl(emc[2],"%p",EMN[emc[0]]):arrowEl([0,-1,1],"%p","감정 구성"),emo.length?rankStrip(k,function(o){return pv(o,"정서 "+EMN[emo[0][0]])}):null],
+  ["요구","g-요구",pc0(pv(k,"요구 있음"),1),"% 요구한 댓글",dsum?"가장 많음: "+DTN[dty[0][0]]:"",dsum?shareBar(dty.map(function(x){return [x[1]/dsum,DTC[DTK.indexOf(x[0])],DTN[x[0]]+" "+pc0(x[1]/dsum)+"%"]}),"요구한 댓글의 유형 구성 (색칸 위에 올리면 이름)"):null,IT["요구 있음"]&&arrowEl(IT["요구 있음"].slope,"%p",""),rankStrip(k,function(o){return pv(o,"요구 있음")})],
+  ["파급력","g-파급력",f1(I.vals["갈래 수"]),"갈래","가장 먼 거리 "+(ds.length?Math.max.apply(null,ds).toFixed(2):"-"),null,null,rankStrip(k,function(o){return D.issues[o].vals["갈래 수"]})],
+  ["옹호와 비난","g-지지도","-","","LLM 판정 · 시간 층 표본 뒤",null,null,null]];
+ T.forEach(function(x,i){var c=H("div","");c.style.cssText="padding:10px 12px 12px;border-right:1px solid #e6e3da;cursor:pointer;min-width:0";
+  c.appendChild(H("div","",x[0])).style.cssText="font-size:13px;font-weight:700;color:#5b5a55";
+  var b=H("div","");b.style.cssText="margin-top:2px;white-space:nowrap;line-height:1.1";b.innerHTML="<span style='font-size:30px;font-weight:800;letter-spacing:-.02em'>"+x[2]+"</span> <span style='font-size:13px;font-weight:600;color:#6b695f'>"+gEsc(x[3])+"</span>";c.appendChild(b);
+  if(x[4]&&i!==1)c.appendChild(H("div","",x[4])).style.cssText="font-size:12px;color:#8a877c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  [x[5],x[6],x[7]].forEach(function(e){if(e)c.appendChild(e)});
+  c.onclick=function(){var g=document.getElementById(x[1]);if(g)g.scrollIntoView({behavior:"smooth"})};w.appendChild(c)});return w}
+function render(){LGS={};closeDrill();tabs();var m=document.getElementById("main");m.innerHTML="";
+ if(!D||!D.issues){m.appendChild(H("div","card","이슈 자료가 없다: "+((D&&D.reasons&&D.reasons.issues)||"불러오기 실패")));return}
+ (V==="view"?vView:V==="land"?vLand:V==="multi"?vMulti:vIssue)(m)}
+fetch("/data").then(function(r){return r.json()}).then(function(d){D=d;injectTrend();if(D.issues)Object.keys(D.issues).forEach(function(k){var c=D.issues[k].ci;if(c)Object.keys(c).forEach(function(p){c[p]=null})}); /* 12/03: 이슈 간 비교의 다시 뽑기 구간도 일단 끔 (자료 값은 그대로) */document.getElementById("meta").textContent="자료 합친 시각 "+d.built_at+" · 초벌 값 (확정 아님, 결론에 쓰지 않음) · 이 화면은 읽기만 한다 (수집 · 계산을 다시 하지 않음)";render()}).catch(function(e){document.getElementById("meta").textContent="불러오기 실패: "+e;render()});
+</script></body></html>
