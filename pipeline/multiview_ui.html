@@ -178,6 +178,8 @@ function CT(lab,b){if(lab==="댓글 흐름")return {kind:"art",sort:"wc",L:"이 
 function CTB(sp,d){var h="<div style='margin-top:5px;padding-top:5px;border-top:1px solid #555;opacity:.92'>이 값에 기여한 글 · "+sp.L+"<br>";
  if(!d)return h+"<span style='opacity:.6'>불러오는 중...</span></div>";if(d.error||!d.items||!d.items.length)return h+"<span style='opacity:.6'>보여 줄 글 없음</span></div>";
  return h+d.items.slice(0,3).map(function(it){var x=sp.kind==="art"?it.ti+" (구간 댓글 "+it.nc+"개)":it.x.slice(0,70)+(it.x.length>70?"…":"")+" (공감 "+it.l+" · 비공감 "+it.d+")";return "· "+x.replace(/</g,"&lt;")}).join("<br>")+"</div>"}
+var DEFS={"#life":"이슈가 언제 터지고 얼마나 오래 이어졌나","#side":"하루마다 독자 반응이 어느 쪽으로 기울고, 한 댓글 안에서 얼마나 갈렸나","#emolab":"댓글에 어떤 감정이 많았나 (라벨별)","#emo":"댓글에 긍정 · 부정 · 중립 중 어떤 감정이 많았나","#dem":"사람들이 어떤 종류의 요구를 했나","#ab":"비난받는 대상 · 옹호받는 대상이 든 댓글이 얼마나 되나","#branch":"이슈가 어떤 쟁점 가지로 나뉘어 이어졌나","요구 있음":"요구하는 댓글이 얼마나 되나"};
+function DFN(lab,S){return PQ[lab]?PQ[lab][0]:(DEFS[lab]||"")}
 var MAINS={"댓글 흐름":1,"갈등 찬반 균형":1,"파급력 주제 수":1,"보편성 전체 말":1,"복잡도 댓글 쌍거리":1}; // 관점마다 메인 줄 (12/03): 나머지 세부 지표는 화면에서 끔 (코드 · 값은 그대로)
 function NEEDTX(lab){ // 값이 나오는 조건 (코드의 fval 기준): 그 시간 창 안에 아래가 있어야 값이 정의됨
  if(lab==="댓글 흐름")return "조건 없음 - 댓글 개수 ÷ 창 폭 (댓글이 없으면 0 도 값)";
@@ -277,7 +279,7 @@ function vIssue(m){
   var fb=H("div",""),fo=false;fb.style.display="none";var tg=H("button","",(FOLD?"하루 줄 ":"세부 지표 ")+NF+"개 펼치기 ▸");tg.style.cssText="margin:6px 0 2px;padding:4px 12px;border:1px solid #c9c7bf;border-radius:5px;cursor:pointer;background:#fffefb;font-size:13.5px;color:#3d3c38";
   tg.onclick=function(){fo=!fo;fb.style.display=fo?"block":"none";tg.textContent=fo?"접기 ▾":(FOLD?"하루 줄 ":"세부 지표 ")+NF+"개 펼치기 ▸"};
   Gp[2].forEach(function(S,si){var lab=S[0],T=tl(SEL,lab),row=H("div","row");row.style.gridTemplateColumns="230px 1fr 180px";if(si==0)row.style.borderTop="0";var a=H("div");
-   a.appendChild(H("div","nm",SUBN[lab]||lab));a.appendChild(H("div","ex",S[1]));a.title=(PQ[lab]?PQ[lab][0]+" "+PQ[lab][1]:S[1]);if(NOLINE[lab])a.appendChild(H("div","ex","탐색용 값"))
+   a.appendChild(H("div","nm",SUBN[lab]||lab));var df=DFN(lab,S);if(df){var dd=H("div","ex","정의 · "+df);dd.style.cssText="color:#3d3c38;font-weight:600;margin-top:2px";a.appendChild(dd)}a.appendChild(H("div","ex","계산 · "+S[1]));a.title=(PQ[lab]?PQ[lab][0]+" "+PQ[lab][1]:S[1]);if(NOLINE[lab])a.appendChild(H("div","ex","탐색용 값"))
    var nt=NOISY[lab]?"이슈 전체 값으로 이슈끼리 견주는 용도 - 시간 변화는 잡음이 커서 해석하지 않음":(T&&T.Rt!=null&&T.Rt<.70?"이 이슈는 시간 변화가 잡음과 잘 구분되지 않음 (구분 정도 R_t "+T.Rt.toFixed(2)+", 0.70 미만) - 이슈 전체 값 위주로 볼 것":"");
    if(nt){var nd=H("div","ex");nd.style.cssText="margin-top:4px;color:#a35a00";nd.textContent="※ 시간 변화는 참고만";nd.title=nt;a.appendChild(nd)}
    row.appendChild(a);
