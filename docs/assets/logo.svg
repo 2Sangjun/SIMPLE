@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" width="200" height="120" role="img" aria-label="SIMPLE logo">
+  <title>SIMPLE: one issue, seven views</title>
+  <line x1="4" y1="60" x2="60" y2="60" stroke="#141A2E" stroke-width="6" stroke-linecap="round"/>
+  <line x1="86" y1="52.8" x2="196" y2="21" stroke="#2E6FB7" stroke-width="7" stroke-linecap="round"/><line x1="86" y1="55.2" x2="196" y2="34" stroke="#C24D3A" stroke-width="7" stroke-linecap="round"/><line x1="86" y1="57.6" x2="196" y2="47" stroke="#2F8F83" stroke-width="7" stroke-linecap="round"/><line x1="86" y1="60.0" x2="196" y2="60" stroke="#6A4C9C" stroke-width="7" stroke-linecap="round"/><line x1="86" y1="62.4" x2="196" y2="73" stroke="#4F7F2D" stroke-width="7" stroke-linecap="round"/><line x1="86" y1="64.8" x2="196" y2="86" stroke="#A84F8A" stroke-width="7" stroke-linecap="round"/><line x1="86" y1="67.2" x2="196" y2="99" stroke="#B5831B" stroke-width="7" stroke-linecap="round"/>
+  <polygon points="75,22 100,60 75,98 50,60" fill="#141A2E"/>
+  <polygon points="75,38 88,60 75,82 62,60" fill="#C9D6E6"/>
+</svg>

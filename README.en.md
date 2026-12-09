@@ -1,78 +1,85 @@
+<p align="center"><img src="docs/assets/logo.svg" width="160" alt="SIMPLE"></p>
 <p align="center">English · <a href="README.md">한국어</a></p>
 
 # SIMPLE
 
 **S**ocial **I**ssue **M**ulti-view **P**rofiles of **L**ongitudinal **E**vidence
 
-A research tool that does not flatten a complex social issue into a single score, but compares, explores and explains it from several angles. It shows, as separate axes, how an issue grows and fades, how widely it spreads, who takes part and what divides them, and which emotions and demands circulate. The aim is to let researchers, journalists and students weigh issues against the same yardstick, check the evidence behind each value, and reproduce the analysis on their own data.
+A research tool that measures a social issue from seven views as quantified values, and compares them over time and across issues.
 
-> **Research draft.** No value here is ready to be used as a finding. This repository ships neither data nor a collector; it fixes an input format, and you obtain the data yourself and connect it with an adapter.
+> This repository ships neither data nor a collector. It fixes an input format; you obtain the data yourself and connect it with an adapter.
 
-## What you can do with this system
+## Why
 
-- **Compare issues.** Weigh which issue lasts longer, spreads wider or divides more, on the same yardstick.
-- **Break down views.** Find where one issue's participation, conflict, emotion and demand disagree. Example: broad coverage but low comment participation.
-- **Track change over time.** Read the peak, the fading rate, and the slope of conflict and participation.
-- **Check the evidence.** Open the articles and comments behind a value in the server screen.
-- **Reproduce and extend.** Run the whole flow on synthetic input, and connect your own collector with an adapter.
-- **Export results.** Computed results stay as JSON; the screen as a server UI or an HTML snapshot.
+Quantitative indicators of how an issue affects society and people are limited. The ones in common use are opinion polls (who is ahead) and coverage or search volume (how much it was covered). They do not show how divided people were, how long the issue lasted, where the conversation moved, or what people asked for. SIMPLE splits an issue into seven questions and answers each with a quantified value.
 
-## Why seven views
+## Seven views
 
-The questions come from social-science theory (agenda setting, opinion polarisation, online deliberation, the spiral of silence). We kept only the signals that can actually be measured in articles and comments, and did not merge them into one composite score. Different questions get their own view, read against the same baseline (usually the news, or the input as a whole) and on the same time unit. That allows views to be compared with each other, and issues to be compared view by view.
+| View | Question | What is measured | Source |
+|---|---|---|---|
+| Issue life | When does it break, how long does it last | Peak and fading speed from daily article and comment counts | Metadata |
+| Conflict | How split are the reactions | How evenly likes and dislikes balance among neighbouring comments | Meaning + metadata |
+| Reaction size | How strongly do people react | Likes plus dislikes per comment | Metadata |
+| Diversity | How mixed is the conversation | How far apart comments are in meaning | Meaning |
+| Topic drift | Where does the conversation move | Distance the meaning centre of comments travels over time | Meaning |
+| Emotion | Which emotions are carried | Most frequent emotion words in emotional comments | Text reading (LLM) |
+| Demand | What do people ask for | Most frequent words in demand sentences ("should ...") | Text reading (demand patterns) |
 
-## The seven views
+Views are never merged into one score. Meaning comes from embeddings (bge-m3); metadata from time, likes, dislikes and the article a comment sits under; text reading from an LLM and demand-pattern words.
 
-| # | View | What it measures | Unit | Material |
-|---|---|---|---|---|
-| 1 | Issue life cycle | Days to peak, days to fall to half, number of re-ignitions | articles · comments | metadata |
-| 2 | Reach | Number of branches and distance between them | articles | embeddings |
-| 3 | Participation | Comments per article, daily comments and slope | comments | metadata |
-| 4 | Conflict | Like/dislike balance, share of dislike-dominant comments and slope | comments | metadata |
-| 5 | Praise and blame | Main targets and direction | comments | LLM |
-| 6 | Emotion | Top emotion and its share | comments | KOTE classifier |
-| 7 | Demand | Share of demand comments and type mix | comments | lexicon |
+## What quantified answers let you see
 
-Values are read as ratios against a baseline, not absolute sizes, and views are not merged into one score. Default tools are embeddings (bge-m3) and metadata; an LLM is used only for some views (e.g. praise and blame), and only after agreement with human labels passes (κ ≥ .61).
+| Scope | Question | Shown as |
+|---|---|---|
+| Within an issue | What is being said, and where | **Meaning map**: comments placed close together when their meaning is similar |
+| Over time | When did it change | **Time series**: the same indicator re-measured per time bin |
+| Across issues | Where does it stand against other issues | **Single indicator**: one value per issue, compared by rank |
 
-Formulas and design (Korean): [docs/multiview_formulas.md](docs/multiview_formulas.md) · [docs/multiview_design.md](docs/multiview_design.md)
-
-## System architecture
+## Method
 
 ```mermaid
 flowchart LR
-  A["News articles<br/>title · body · published at"] --> C["Input contract<br/>search.json · bodies.jsonl"]
-  B["Comments · replies<br/>time · likes · dislikes"] --> C
-  C --> D["Adapter<br/>your collector → contract"]
-  D --> E["Validation<br/>validate_input.py"]
-  E --> F["Base files · embeddings<br/>build_base · embed"]
-  F --> G["Indices<br/>reach · participation · conflict · emotion · demand"]
-  G --> H["Issue aggregation<br/>issue_* · trend"]
-  H --> I["Screen data<br/>multiview_ui_data"]
-  I --> J["Server UI / HTML snapshot"]
-  I --> K["JSON results"]
+  IN["Input<br/>Articles: title · body · published at<br/>Comments: text · time · likes · dislikes · article"]
+  IN --> M1["Meaning<br/>embeddings"]
+  IN --> M2["Metadata"]
+  IN --> M3["Text reading<br/>LLM · demand patterns"]
+  M1 & M2 & M3 --> V1["Meaning map"]
+  M1 & M2 & M3 --> V2["Time series"]
+  M1 & M2 & M3 --> V3["Single indicator"]
+  V1 & V2 & V3 --> S["SIMPLE screen"]
 ```
 
-The order is data → contract → validation → embeddings → indices → issue aggregation → screen/JSON. Each step is a standalone script, with its input, output and command in the top docstring.
+The **screen** puts one issue on one page.
 
-## Usage flow
+1. **Seven tiles**: a value and a rank per view
+2. **One shared map**: switch a view on to overlay it (conflict = dot colour, reaction size = dot size, topic drift = arrow)
+3. **Time and evidence**: pick a moment on the time series, the map follows, and the comments from that moment open
 
-1. **Setup** — `pip install -r requirements.txt`
-2. **Connect data** — copy [adapters/template.py](adapters/template.py) and turn your collector's output into the contract format.
-3. **Validate** — `python pipeline/validate_input.py <topic folder>` (must report 0 errors)
-4. **Run** — whole flow on synthetic input: `bash examples/run_synthetic.sh`. For real data, follow the docstring of each step file.
-5. **View** — `SPLIT_DIR=cache/spread_synth python pipeline/multiview_ui.py` → http://localhost:8800. Without a server, see [examples/demo.html](examples/demo.html).
+## Example: Seoul mayoral race, 2026 local elections
+
+- **Meaning map**: comments first gathered around incompetence · Cancún · debate, and by the end moved towards vote · election · fraud · election commission.
+- **Time series**: articles peaked the day before the vote; comments peaked the day after.
+- **Single indicator**: topic drift ranked 1st of 13 issues; conflict 5th of 16.
+- **Across issues**: the 2nd-ranked issue for topic drift, exit polls and counting, moved to the same words.
+
+## Data and limits
+
+- **Development data**: Naver News, 16 political issues (3 topics, 3 periods), 4,379 articles. Map and time series use a sample of up to 12,000 comments per issue.
+- **The sample is small.** One portal and 16 political issues; results are not generalised to other platforms, fields or periods.
+- **Comments are not public opinion.** Commenters are a subset, and portal ranking and display shape what is seen. Since 2026 some portals show political-section comments newest-first only.
+- Values are relative, compared within the same data. Nothing is judged good or bad.
+
+## Usage
+
+1. **Setup**: `pip install -r requirements.txt`
+2. **Connect data**: copy [adapters/template.py](adapters/template.py) and turn your collector's output into the contract format.
+3. **Validate**: `python pipeline/validate_input.py <topic folder>` (must report 0 errors)
+4. **Run**: whole flow on synthetic input: `bash examples/run_synthetic.sh`. For real data, follow the docstring of each step file.
+5. **View**: `SPLIT_DIR=cache/spread_synth python pipeline/multiview_ui.py` → http://localhost:8800. Without a server, see [examples/demo.html](examples/demo.html).
 
 Embedding and LLM steps read `OPENROUTER_API_KEY`. Some steps use an OpenAI-compatible server (`SIMPLE_LLM_BASE`, key `DASHSCOPE_API_KEY`). Costly steps are cached, so re-running with the same input costs nothing.
 
-## Data sources
-
-| Source | What it gives | Why |
-|---|---|---|
-| Articles | Title · body · published at · outlet | What the press covered and how much (agenda · spread) |
-| Comments | Time · likes · dislikes · replies | How readers responded (participation · conflict · emotion · demand) |
-
-Articles alone lose the response; comments alone lose the context. Putting both on the same time axis lets you read the gap between coverage and reaction.
+## Input format
 
 ```
 <topic folder>/
@@ -98,17 +105,6 @@ Without a body, only the title is embedded. Title-based values are labelled in e
 | [`examples/`](examples/) | Synthetic sample input generator |
 | [`docs/`](docs/) | Input contract, design ledger, method documents |
 
-## What the next person can pick up
-
-This list is a reproduction and extension checklist.
-
-- **Generalisation.** Developed on four political-news topics. Whether the rules carry over to other topics, outlets or societies still needs checking.
-- **Representativeness.** News is not society, and comments are not public opinion. Correcting portal, search-term and commenter bias, and combining with surveys or other outlets, is still open. Older adults and non-users are especially missing.
-- **Unit separation.** Article-level indices (reach) and comment-level indices (participation, conflict, emotion, demand) sit in one screen. Separating them and recombining them is the next step.
-- **Validation.** Some indices are exploratory grade, and universality and praise-and-blame are at the design stage. Raising agreement with human labels, and reporting indices that fail to produce values, remain.
-- **Display.** Showing confidence intervals on every value, and using a different graph per view, is the next step.
-- **Policy change.** Since 2026 some portals show political-section comments only newest-first and hide some. Comparability of data from that period needs a separate check.
-
 ## License
 
-Code: [Apache License 2.0](LICENSE). Documents: [CC BY 4.0](LICENSE-docs.md). For external resources and data terms, see [NOTICE.md](NOTICE.md) (Korean).
+Code: [Apache License 2.0](LICENSE). Documents and logo: [CC BY 4.0](LICENSE-docs.md). For external resources and data terms, see [NOTICE.md](NOTICE.md) (Korean).
