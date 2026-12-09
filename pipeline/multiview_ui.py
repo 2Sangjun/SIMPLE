@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Multi-View 상태 화면 (localhost). python pipeline/multiview_ui.py [포트=8800] -> http://localhost:8800
-읽는 것: cache/landscape/multiview_issue.json (D116) · 지지도 · 보편성은 아직 값이 없어 '대기' 로 표시. 읽기만 함 (수집 · 쓰기 없음)."""
+읽는 것: cache/landscape/multiview_issue.json (D116) · 옹호와 비난은 아직 값이 없어 '대기' 로 표시 (지지도는 12/07 뺌). 읽기만 함 (수집 · 쓰기 없음)."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import multiview_ui_data, multiview_drill
@@ -15,6 +15,11 @@ class H(BaseHTTPRequestHandler):
         elif s.path.startswith("/drill"):   # 열어보기: 이슈 · 시각 구간에 든 기사 · 댓글 원문 (읽기만)
             q = {k: v[0] for k, v in parse_qs(urlparse(s.path).query).items()}
             try: r = multiview_drill.drill(q["i"], q["a"], q["b"], q.get("kind", "art"), q.get("sort", "react"), q.get("n", 30), q.get("tg") or None, q.get("sg"))
+            except Exception as e: r = {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+            b = json.dumps(r, ensure_ascii=False).encode("utf-8"); t = "application/json; charset=utf-8"
+        elif s.path.startswith("/ctext"):   # ④ 갈등 지도: 점마다 댓글 원문 (160 자, 읽기만)
+            q = {k: v[0] for k, v in parse_qs(urlparse(s.path).query).items()}
+            try: r = json.load(open(os.path.join(ROOT, "cache", "landscape", "multiview_conflict_map_text.json"), encoding="utf-8"))[q["i"]]
             except Exception as e: r = {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
             b = json.dumps(r, ensure_ascii=False).encode("utf-8"); t = "application/json; charset=utf-8"
         elif s.path.startswith("/shape"):   # 이슈 전체 값 (주제 수 · 쌍거리) 의 근거 기사 (읽기만)

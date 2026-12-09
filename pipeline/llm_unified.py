@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-LLM 통합 판정 (설계 docs/llm_unified_design_1206.md). 댓글 한 건에 요구 · 책임 귀속 · 정서 (KOTE 43 + VAD) · 지지도를 한 번에 묻는다.
+LLM 통합 판정 (설계 docs/llm_unified_design_1206.md). 댓글 한 건에 요구 · 책임 귀속 (비난 대상) · 정서 (KOTE 43 + VAD) 를 한 번에 묻는다 (지지도는 12/07 뺌).
 자체 서버 Qwen3.8 (돈 0). 범주를 미리 주지 않음: 요구는 자유 서술, 책임은 이름만, 정서는 KOTE 43 라벨 이름 + VAD.
   python pipeline/llm_unified.py smoke [N]   -> 형식 · 속도 확인만 (정확도 안 봄, 사람 답과 대조 안 함). 결과 cache/unified/smoke.json
+  python pipeline/llm_unified.py issue [N]   -> 이슈 표본 (llm_issue_sample.py 의 4,800) 중 앞 N 건 (기본 전부). 이어달리기: 이미 있는 id 는 건너뜀.
+                                              결과 cache/unified/issue.jsonl (한 줄 한 건, 건마다 저장). 서버 오류 연속 중단 시 지금까지 것은 남음.
 """
 import json, os, pickle, random, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -29,16 +31,13 @@ GUIDE = f"""너는 뉴스 댓글을 코딩하는 연구 보조다. 댓글 하나
  {" · ".join(LABS)}
  그리고 같은 감정을 세 축으로 1~9 점 매긴다 (vad): v = 쾌 (1 매우 불쾌 · 5 중립 · 9 매우 유쾌), a = 각성 (1 매우 차분 · 9 매우 격앙), d = 지배 (1 무력 · 통제 못 함 · 9 주도 · 통제함). 감정이 없으면 v=5 · a=1 · d=5.
 
-[지지도] 아래 '대상' 목록이 주어지면, 댓글을 쓴 사람이 각 대상을 어떻게 보는지 대상마다 + (지지) / - (반대) / 0 (태도 없음) 으로 적는다 (sup). 대상이 안 나오거나 좋다 · 나쁘다가 없으면 0. 한 대상을 비판했다고 다른 대상을 지지한다고 보지 않는다. 대상 목록이 없으면 sup = {{}}.
-
 애매는 아껴 쓴다. 출력은 JSON 하나만:
-{{"req": "예|아니오|애매", "req_who": null, "req_what": null, "blame": [{{"name": "", "quote": ""}}], "emo": [], "vad": {{"v": 5, "a": 1, "d": 5}}, "sup": {{}}}}"""
+{{"req": "예|아니오|애매", "req_who": null, "req_what": null, "blame": [{{"name": "", "quote": ""}}], "emo": [], "vad": {{"v": 5, "a": 1, "d": 5}}}}"""
+# 12/07: 지지도 (sup · 대상 목록) 뺌. 옹호 (advocate) 필드는 docs/advocacy_blame_design_1207.md 의 재실행 때 더함 (이 파일은 아직 안 더함 - 이미 돈 issue.jsonl 과 프롬프트가 갈리지 않게).
 
 
 def prompt(x):
-    tg = x.get("targets") or []
-    t = f"[대상] {' · '.join(tg)}\n" if tg else "[대상] (없음)\n"
-    return f"{GUIDE}\n\n[기사 제목] {x['title']}\n{t}[댓글] {' '.join(x['text'].split())}"
+    return f"{GUIDE}\n\n[기사 제목] {x['title']}\n[댓글] {' '.join(x['text'].split())}"
 
 
 def parse(txt):
@@ -52,7 +51,7 @@ def check(a, x):
     """형식 점검 (정확도 아님): 필드 · 라벨 이름 · 책임 이름이 원문에 있는지."""
     if not a: return ["파싱 실패"]
     bad = []
-    for k in ("req", "blame", "emo", "vad", "sup"):
+    for k in ("req", "blame", "emo", "vad"):
         if k not in a: bad.append(f"필드 없음 {k}")
     bad += [f"모르는 라벨 {e}" for e in a.get("emo") or [] if e not in LABS]
     txt = " ".join(x["text"].split())
@@ -119,9 +118,8 @@ def ask(x, temp=0.0, retries=5):
 
 def smoke(n):
     E = json.load(open("cache/landscape/emotion_items.json", encoding="utf-8"))["items"]
-    S = json.load(open("cache/support/items.json", encoding="utf-8"))["items"]
-    rnd = random.Random(1206); ne = n * 2 // 3
-    items = rnd.sample(E, ne) + rnd.sample(S, n - ne)           # 정서 · 요구 문항 + 지지도 문항 (대상 목록 있음)
+    rnd = random.Random(1206)
+    items = rnd.sample(E, min(n, len(E)))                       # 정서 · 요구 문항 (지지도 문항은 12/07 뺌)
     t0 = time.time()
     try:
         with ThreadPoolExecutor(WORKERS) as ex: out = list(ex.map(ask, items))
@@ -139,6 +137,30 @@ def smoke(n):
         print(f"- {r['id']} {r['sec']}초 | {' '.join(r['text'].split())[:60]} | {json.dumps(r['a'], ensure_ascii=False)[:230] if r['a'] else r['raw'][:100]} | 문제 {r['형식문제']}")
 
 
+def run_issue(n=None):
+    items = json.load(open("cache/landscape/llm_issue_items.json", encoding="utf-8"))["items"]
+    # 이슈마다 한 건씩 번갈아 (중간에 멈춰도 이슈별 표본 크기가 비슷하게 남도록)
+    by = {}
+    for x in items: by.setdefault(x["issue"], []).append(x)
+    order = [x for grp in zip(*by.values()) for x in grp]
+    order = order[:n] if n else order
+    P = "cache/unified/issue.jsonl"; os.makedirs("cache/unified", exist_ok=True)
+    done = set()
+    if os.path.exists(P): done = {json.loads(l)["id"] for l in open(P, encoding="utf-8") if l.strip()}
+    todo = [x for x in order if x["id"] not in done]
+    print(f"전체 {len(order)} · 이미 {len(order) - len(todo)} · 남음 {len(todo)}", flush=True)
+    t0 = time.time(); k = 0
+    with open(P, "a", encoding="utf-8") as f, ThreadPoolExecutor(WORKERS) as ex:
+        try:
+            for o in ex.map(ask, todo):
+                f.write(json.dumps(o, ensure_ascii=False) + "\n"); f.flush(); k += 1
+                if k % 50 == 0: print(f"  {k}/{len(todo)} · {time.time() - t0:.0f}초", flush=True)
+        except ServerDown as e:
+            print(f"중단: {e} (저장된 {k} 건은 남음, 다시 돌리면 이어서)"); return
+    print(f"끝: {k} 건 · {time.time() - t0:.0f}초")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "smoke": smoke(int(sys.argv[2]) if len(sys.argv) > 2 else 10)
+    if len(sys.argv) > 1 and sys.argv[1] == "issue": run_issue(int(sys.argv[2]) if len(sys.argv) > 2 else None)
+    elif len(sys.argv) > 1 and sys.argv[1] == "smoke": smoke(int(sys.argv[2]) if len(sys.argv) > 2 else 10)
     else: sys.exit(__doc__)

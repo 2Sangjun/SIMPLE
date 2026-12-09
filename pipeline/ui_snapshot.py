@@ -22,7 +22,7 @@ SHIM = """<script id="snapdata" type="application/json">%s</script>
   window.fetch = function (u, o) { var s = typeof u === "string" ? u : u.url;
     var j = function (t) { return Promise.resolve(new Response(t, { status: 200, headers: { "Content-Type": "application/json" } })); };
     if (/^\\/data/.test(s)) return j(D);
-    if (/^\\/(drill|shape)/.test(s)) return j(JSON.stringify({ error: "스냅숏에서는 원문을 열 수 없음 (python pipeline/multiview_ui.py 로 열 것)" }));
+    if (/^\\/(drill|shape|ctext)/.test(s)) return j(JSON.stringify({ error: "스냅숏에서는 원문을 열 수 없음 (python pipeline/multiview_ui.py 로 열 것)" }));
     return f0(u, o); }; })();
 </script>
 """

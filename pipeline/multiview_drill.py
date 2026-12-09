@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """Multi-View 열어보기 (12/03): 이슈 · 시각 창 하나에 든 기사 · 댓글 원문을 돌려줌. 읽기만 함 (수집 · LLM 없음).
-화면 (multiview_ui.py) 의 /drill?i=<이슈 키>&a=<창 시작 ISO>&b=<창 끝 ISO>&kind=art|com&sort=react|time|rand&n=30&tg=<지지도 대상>
+화면 (multiview_ui.py) 의 /drill?i=<이슈 키>&a=<창 시작 ISO>&b=<창 끝 ISO>&kind=art|com&sort=react|time|rand&n=30  (tg 인자는 지지도 제거로 안 씀)
 기사 = 이슈 소속 (제목에 사건 낱말, issue_keywords.members main) 중 기사 시각이 창 안인 것. 댓글 = 소속 기사의 1 단 댓글 (지워지지 않음) 중 작성 시각이 창 안인 것.
 창은 시간 줄 점과 같은 규칙 (기사 줄 = 기사 시각, 댓글 줄 = 댓글 작성 시각). 같은 URL 은 처음 본 주제 것만 (multiview_issue_time 과 같음).
-표시 라벨 (사전 근사) = 지지도 · 보편성 줄 값이 어떤 댓글에서 나왔는지 그대로 보이게: 사회 전체 말 (LX.ALL_RE) · 대상 언급 방향 (LX.direction)."""
+표시 라벨 (사전 근사) = 보편성 줄 값이 어떤 댓글에서 나왔는지 그대로 보이게: 사회 전체 말 (LX.ALL_RE)."""
 import json, os, sys, random, threading
 from datetime import datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,7 +64,7 @@ def issue_parts(key):
 
 def drill(key, a, b, kind="art", sort="react", n=30, tg=None, sg=None):
     """sort 에 '값에 기여한 글' 순이 있음 (12/03): wc = 기사 (창 안 댓글이 많이 달린 순, 댓글 흐름) · dir = 댓글 (창 전체 방향 sg=+1/-1 쪽으로 반응 차가 큰 순, 갈등 공감 방향) ·
-    all = 사회 전체 말이 든 댓글 (반응 많은 순, 보편성 전체 말) · dirs = 대상 언급 중 긍정 · 부정 말이 든 댓글 (반응 많은 순, 지지도)."""
+    all = 사회 전체 말이 든 댓글 (반응 많은 순, 보편성 전체 말). tg (지지도 대상) 는 12/07 지지도를 빼서 안 쓰지만 serve.py 호출 모양 때문에 인자만 남김."""
     import lexicon_approx as LX
     pre, iss = issue_parts(key); S = _load(pre); urls = S["M"].get(iss)
     if urls is None:
@@ -91,9 +91,6 @@ def drill(key, a, b, kind="art", sort="react", n=30, tg=None, sg=None):
         for c in S["CM"].get(u, []):
             if t0 <= c["t"] < t1:
                 L.append((c, ar))
-    ws = [tg] + LX.ALIAS.get(tg, []) if tg else None
-    if ws:   # 지지도 줄: 그 대상을 언급한 댓글만 (값이 센 것과 같은 고르기)
-        L = [(c, ar) for c, ar in L if any(w in c["x"] for w in ws)]
     if sort in ("lose", "win"):   # 갈등 줄: 비공감이 이긴 댓글 (갈등 한 표가 센 것) 대 공감이 이긴 댓글. 반응 1 이상만
         L = [(c, ar) for c, ar in L if c["l"] + c["d"] >= 1 and ((c["d"] > c["l"]) == (sort == "lose"))]
         L.sort(key=lambda p: (-(p[0]["l"] + p[0]["d"]), p[0]["t"]))
@@ -102,14 +99,11 @@ def drill(key, a, b, kind="art", sort="react", n=30, tg=None, sg=None):
         L = [(c, ar) for c, ar in L if s * (c["l"] - c["d"]) > 0]; L.sort(key=lambda p: (-abs(p[0]["l"] - p[0]["d"]), p[0]["t"]))
     elif sort == "all":
         L = [(c, ar) for c, ar in L if LX.ALL_RE.search(c["x"])]; L.sort(key=lambda p: (-(p[0]["l"] + p[0]["d"]), p[0]["t"]))
-    elif sort == "dirs":
-        L = [(c, ar) for c, ar in L if LX.direction(c["x"]) != "0"]; L.sort(key=lambda p: (-(p[0]["l"] + p[0]["d"]), p[0]["t"]))
     elif sort == "react": L.sort(key=lambda p: (-(p[0]["l"] + p[0]["d"]), p[0]["t"]))
     elif sort == "time": L.sort(key=lambda p: p[0]["t"])
     else: random.Random(7).shuffle(L)   # 고정 씨앗 = 같은 창은 늘 같은 20 개 (고른 것이 아님을 보이기 위한 무작위)
     out["total"] = len(L); out["n_react"] = sum(1 for c, _ in L if c["l"] + c["d"] >= 1)
-    out["items"] = [dict(x=c["x"][:600], l=c["l"], d=c["d"], r=c["r"], t=c["t"].strftime("%Y-%m-%dT%H:%M"), at=ar["ti"], au=ar["u"], all=bool(LX.ALL_RE.search(c["x"])),
-                         dir=(LX.direction(c["x"]) if ws else None)) for c, ar in L[:n]]
+    out["items"] = [dict(x=c["x"][:600], l=c["l"], d=c["d"], r=c["r"], t=c["t"].strftime("%Y-%m-%dT%H:%M"), at=ar["ti"], au=ar["u"], all=bool(LX.ALL_RE.search(c["x"]))) for c, ar in L[:n]]
     return out
 
 

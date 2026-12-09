@@ -94,3 +94,16 @@ def demand_label(key):
     for d in DEMAND_ALL:
         if d["key"] == key: return d["name"]
     return key
+
+
+# --- 정서 부호 (12/07): KOTE 43 라벨 -> 긍정 / 부정 / 중립. 범주 6 개는 정치 댓글에 치우쳐 부호로만 접고, 부호표는 KOTE 논문 것을 따른다. ---
+SIGN_NAMES = ["긍정", "부정", "중립"]
+SIGN_LABS = {   # KOTE 논문 (Jeon 외 2022, 부록 표 4) 의 부호표 그대로: 긍정 14 · 중립 4 · 부정 25
+    "긍정": ["감동/감탄", "고마움", "기대감", "기쁨", "뿌듯함", "신기함/관심", "아껴주는", "안심/신뢰", "존경", "즐거움/신남", "편안/쾌적", "행복", "환영/호의", "흐뭇함(귀여움/예쁨)"],
+    "중립": ["깨달음", "놀람", "비장함", "우쭐댐/무시함"],
+}
+LAB2SIGN = {l: s for s, ls in SIGN_LABS.items() for l in ls}
+
+
+def sign_of_label(l):
+    return LAB2SIGN.get(l, "부정")   # 나머지 25 라벨 = 부정
