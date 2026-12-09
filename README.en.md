@@ -7,6 +7,8 @@
 
 A research tool that measures a social issue from seven views as quantified values, and compares them over time and across issues.
 
+**Demo**: https://2sangjun.github.io/SIMPLE/ — numbers, map points, time series and word shares for 16 Naver News issues (3 periods). No comment text or article titles.
+
 > This repository ships neither data nor a collector. It fixes an input format; you obtain the data yourself and connect it with an adapter.
 
 ## Why
