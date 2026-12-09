@@ -355,11 +355,15 @@ function timeRel(m,P,ks){var lab=P[1],c2=H("div","card");c2.appendChild(H("h2","
  c2.appendChild(s);m.appendChild(c2)}
 function WOF(lab){if(DAILY[lab])return 30;for(var i=0;i<PERS.length;i++)if(PERS[i][1]===lab)return GREY(lab)?48:12;return 12}
 // ③ 지수 별 주제 비교 (12/07): ② 점수판 칸을 그대로 이슈마다 하나씩 늘어놓음. 같은 큰 숫자 · 같은 그림 · 같은 기울기 화살표, 기준 숫자 큰 순.
+function rxTot(k){var q=D.cmap&&D.cmap[k];if(!q)return null;var a=q.n;for(var i=0;i<q.n;i++)a+=q.lk[i]+q.dl[i];return a} // 독자 행동 수 = 댓글 + 공감 + 비공감 (② 반응 크기 칸과 같은 값, 댓글 12,000개 상한 이슈는 하한값)
+function rxCap(k){var q=D.cmap&&D.cmap[k];return !!q&&q.n>=12000}
+function rxFmt(v){return v>=1e4?(v/1e4).toFixed(1)+"만":Math.round(v).toLocaleString()}
+function rxBar(k){var ks=Object.keys(D.cmap||{}),vs=ks.map(rxTot).filter(function(v){return v>0}),lo=Math.log(Math.min.apply(null,vs)),hi=Math.log(Math.max.apply(null,vs)),v=rxTot(k),w=hi>lo&&v>0?Math.round(100*(Math.log(v)-lo)/(hi-lo)):0,g=H("div",""),t=H("div",""),f=H("div","");g.style.cssText="margin-top:8px";t.style.cssText="height:10px;border-radius:5px;background:#eef0f7;overflow:hidden";f.style.cssText="height:100%;width:"+Math.max(w,3)+"%;background:#6b7490";t.appendChild(f);g.appendChild(t);var c=H("div","","로그 눈금 (이슈 간 범위)");c.style.cssText="font-size:11px;color:#6b7490;margin-top:3px";g.appendChild(c);return g}
 function rxMean(k){var q=D.cmap&&D.cmap[k];if(!q)return null;var a=0;for(var i=0;i<q.n;i++)a+=q.lk[i]+q.dl[i];return a/q.n} // 댓글 한 개가 받은 공감 + 비공감 평균 (② 반응 크기 칸과 같은 값)
 // ③ 는 ② 이슈 상세 지표 칸 (이슈 생애 · 갈등 · 반응 크기 · 다양성 · 화제 이동 · 요구) 과 같은 값 · 같은 칸으로 주제끼리 견준다 (12/09)
 var BIDX=[["참여도",[["정점까지",function(k){return lifeNums(k).toPeak},"일",0],["반감까지",function(k){return lifeNums(k).half},"일",0]],"정점까지 일수 (늦게 달아오른 순)"],
  ["갈등",[["갈등",function(k){var v=D.issues[k].vals["갈등 대표"];return v==null?null:v*100},"%",0]],"갈등 큰 순"],
- ["반응 크기",[["댓글당 반응",rxMean,"개",1]],"반응 크기 큰 순"],
+ ["반응 크기",[["독자 행동",rxTot,"건",0]],"독자 행동 수 큰 순 (댓글 12,000개 상한 이슈는 하한값)"],
  ["다양성",[["댓글 쌍거리",function(k){return D.issues[k].vals["다양성"]},"",3]],"댓글 쌍거리 (다른 기사 쌍) 큰 순"],
  ["화제 이동",[["초과 이동 (×100)",function(k){var v=D.issues[k].vals["화제 이동"];return v==null?null:v*100},"",2]],"초과 이동 큰 순 (p<.05 아닌 이슈는 '이동 없음'으로 순위 밖)"],
  ["요구",[["요구한 댓글",function(k){var x=(D.issue_time[k]||{})["요구 있음"];return x&&x.pv!=null?x.pv*100:null},"%",1]],"요구한 댓글 몫 (낱말은 칸 안에)"]];
@@ -367,8 +371,8 @@ var BIDX=[["참여도",[["정점까지",function(k){return lifeNums(k).toPeak},"
 function uniTileX(k,name){var I=D.issues[k],td=tileData(k).filter(function(t){return t[0]===name})[0];
  if(name==="갈등"){var gv=I.vals["갈등 대표"],gauge=H("div","");gauge.style.cssText="height:10px;border-radius:5px;background:#eef0f7;margin-top:8px;overflow:hidden";var gf=H("div","");gf.style.cssText="height:100%;width:"+(gv==null?0:Math.round(gv*100))+"%;background:#d66e00";gauge.appendChild(gf);
   return ["갈등","","갈등 "+(gv==null?"-":Math.round(gv*100)+"%"),"","이웃 공감 · 비공감이 비슷한 정도",gauge,null,null]}
- if(name==="반응 크기"){var mv=rxMean(k),circ=H("div","");circ.style.cssText="display:flex;gap:6px;align-items:flex-end;margin-top:8px";[4,8,13].forEach(function(r){var e=H("span","");e.style.cssText="width:"+2*r+"px;height:"+2*r+"px;border-radius:50%;background:#6b7490;display:inline-block";circ.appendChild(e)});
-  return ["반응 크기","",mv==null?"-":mv.toFixed(1),"개/댓글","댓글 한 개가 받은 공감 + 비공감 평균 (점 크기)",circ,null,null]}
+ if(name==="반응 크기"){var mv=rxTot(k);
+  return ["반응 크기","",mv==null?"-":rxFmt(mv)+(rxCap(k)?"+":""),"건","댓글 + 공감 + 비공감 (독자 행동 수)"+(rxCap(k)?" · 댓글 12,000개 상한, 하한값":""),rxBar(k),null,null]}
  if(name==="참여도"&&td){td=td.slice();td[0]="이슈 생애"}return td}
 function mVals(mt,ks){var o=[];ks.forEach(function(k){var v=null;try{v=mt[1](k)}catch(e){}if(v!=null&&isFinite(v))o.push({k:k,v:v})});o.sort(function(a,b){return b.v-a.v});o.forEach(function(x,i){x.r=i+1});return o}
 function mFmt(mt,v){return (+v).toFixed(mt[3])+mt[2]}
@@ -1054,20 +1058,20 @@ function uniCloud(d,inw,rg,mn){mn=mn||UMIN.dem; // 끌어 지정한 영역 안 �
  for(var w=0;w<nw;w++){if(cl[w]<UMIN.cnt)continue;o.push([d.dv[w],cl[w]/nl,cl[w],ct[w]])}
  o.sort(function(a,b){return b[1]-a[1]});return {words:o.slice(0,40),n:nl,nr:nr}}
 function uniSer(d,sp){ // 지도 점에서 나온 시간 줄: 6시간 이상 칸마다 (점 30개 미만 칸은 비움). 갈등 · 반응은 지형과 같은 식
- var span=sp[1]-sp[0]+1,bin=Math.max(360,Math.ceil(span/60/360)*360),nb=Math.ceil(span/bin),B=[],i,b;for(b=0;b<nb;b++)B.push({n:0,sh:0,nl:0,nd:0,dm:0,sx:0,sy:0,id:[]});
- for(i=0;i<d.n;i++){b=Math.min(nb-1,Math.floor((d.t[i]-sp[0])/bin));var q=B[b];q.n++;q.sh+=d.sh[i];q.nl+=d.nl[i];q.nd+=d.nd[i];if(d.dp[i+1]>d.dp[i])q.dm++;q.sx+=d.x[i];q.sy+=d.y[i];q.id.push(i)}
+ var span=sp[1]-sp[0]+1,bin=Math.max(360,Math.ceil(span/60/360)*360),nb=Math.ceil(span/bin),B=[],i,b;for(b=0;b<nb;b++)B.push({n:0,rx:0,sh:0,nl:0,nd:0,dm:0,sx:0,sy:0,id:[]});
+ for(i=0;i<d.n;i++){b=Math.min(nb-1,Math.floor((d.t[i]-sp[0])/bin));var q=B[b];q.n++;q.rx+=1+d.lk[i]+d.dl[i];q.sh+=d.sh[i];q.nl+=d.nl[i];q.nd+=d.nd[i];if(d.dp[i+1]>d.dp[i])q.dm++;q.sx+=d.x[i];q.sy+=d.y[i];q.id.push(i)}
  var allI=d.t.map(function(_,j){return j}),all=uniCent(d,allI),tot={n:d.n,sh:0,nl:0,nd:0,dm:0};for(i=0;i<d.n;i++){tot.sh+=d.sh[i];tot.nl+=d.nl[i];tot.nd+=d.nd[i];if(d.dp[i+1]>d.dp[i])tot.dm++}
  var cf=function(q){var s2=q.nl+q.nd;return s2>0?2*Math.min(q.nl,q.nd)/s2:null},spread=function(q,c){return q.id.length?uniSpread(d,q.id,c):null};
  var R=[{id:"n",nm:"댓글 수",sub:"표본 댓글이 시간 따라 얼마나 달렸나 (이슈 생애)",f:function(q){return q.n},base:null,fm:function(v){return Math.round(v)}},
-  {id:"h",nm:"반응 크기",sub:"그 시기 댓글 근처가 받은 평균 반응 (지도 지형의 참여도, 로그 값)",f:function(q){return q.sh/q.n},base:tot.sh/d.n,fm:function(v){return v.toFixed(2)}},
+  {id:"h",nm:"반응 크기",sub:"그 시기에 쓴 댓글과 그 댓글이 받은 공감 · 비공감을 합친 독자 행동 수",f:function(q){return q.rx},base:null,fm:function(v){return Math.round(v)}},
   {id:"c",nm:"갈등",sub:"그 시기 점들 근처에서 공감 합과 비공감 합이 비슷한 정도 (지도 지형과 같은 식, 0~1)",f:cf,base:cf(tot),fm:function(v){return v.toFixed(2)}},
   {id:"s",nm:"다양성 (지도 위 퍼짐)",sub:"그 시기 댓글이 지도 위에서 자기 무게중심에서 평균 얼마나 떨어져 있나 (크면 넓게 흩어짐)",f:function(q){return spread(q,[q.sx/q.n,q.sy/q.n])},base:uniSpread(d,allI,all),fm:function(v){return Math.round(v)}},
   {id:"m",nm:"화제 이동 (중심 거리)",sub:"그 시기 무게중심이 이슈 전체 무게중심에서 떨어진 거리 (지도 단위). 오르내림 = 화제 중심이 옮겨 다님",f:function(q){return Math.hypot(q.sx/q.n-all[0],q.sy/q.n-all[1])},base:0,fm:function(v){return Math.round(v)}},
   {id:"d",nm:"요구 몫",sub:"그 시기 댓글 중 요구 문형이 든 몫",f:function(q){return q.dm/q.n},base:tot.dm/d.n,fm:function(v){return Math.round(v*100)+"%"}}];
  R.forEach(function(r){r.v=B.map(function(q){return q.n>=(r.id==="n"?1:30)?r.f(q):null})});return {R:R,bin:bin,nb:nb,B:B}}
 function uniSeries(d,sp,only){var S=uniSer(d,sp);if(only)S.R=S.R.filter(function(r){return only.indexOf(r.id)>=0});var W=1000,L=46,Rr=8,Hh=84,rows=[],box=H("div",""),o0=ts(d.o),k=UNI.k,I=D.issues[k]||{};
- var tm=function(m){return o0+m*6e4},T0=tm(sp[0]),T1=tm(sp[1]+1),tip=tipEl(),UNIT={n:"댓글 수 (칸마다)",h:"반응 크기 (로그)",c:"갈등 0~1",s:"지도 위 퍼짐",m:"중심 거리",d:"요구 몰"};
- var GRP={n:"이슈 생애",h:"반응 크기",c:"갈등",s:"다양성",m:"화제 이동",d:"요구"},DEF={n:"표본 댓글이 시간 따라 얼마나 달렸나",h:"그 시기 댓글 근처가 받은 평균 반응 (공감 + 비공감, 로그)",c:"그 시기 점들 근처에서 공감 합과 비공감 합이 비슷한 정도 (0~1)",s:"그 시기 댓글이 지도 위에서 자기 무게중심에서 평균 얼마나 떨어져 있나 (크면 넓게 흩어짐)",m:"그 시기 무게중심이 이슈 전체 무게중심에서 떨어진 거리 (지도 단위)",d:"그 시기 댓글 중 요구 문형이 든 몫"},CAL={n:"6~12시간 칸마다 점 개수",h:"칸마다 점의 이웃 평균 반응 (지형의 참여도와 같은 값)",c:"칸마다 2·min(이웃 공감 합, 이웃 비공감 합) ÷ 합 (지형의 갈등과 같은 식)",s:"칸마다 점들의 지도 위 평균 거리",m:"칸 무게중심과 이슈 전체 무게중심의 거리",d:"칸마다 요구 문형 댓글 ÷ 점 개수"};
+ var tm=function(m){return o0+m*6e4},T0=tm(sp[0]),T1=tm(sp[1]+1),tip=tipEl(),UNIT={n:"댓글 수 (칸마다)",h:"독자 행동 수 (칸마다)",c:"갈등 0~1",s:"지도 위 퍼짐",m:"중심 거리",d:"요구 몰"};
+ var GRP={n:"이슈 생애",h:"반응 크기",c:"갈등",s:"다양성",m:"화제 이동",d:"요구"},DEF={n:"표본 댓글이 시간 따라 얼마나 달렸나",h:"그 시기에 쓴 댓글과 그 댓글이 받은 공감 · 비공감을 합친 독자 행동 수",c:"그 시기 점들 근처에서 공감 합과 비공감 합이 비슷한 정도 (0~1)",s:"그 시기 댓글이 지도 위에서 자기 무게중심에서 평균 얼마나 떨어져 있나 (크면 넓게 흩어짐)",m:"그 시기 무게중심이 이슈 전체 무게중심에서 떨어진 거리 (지도 단위)",d:"그 시기 댓글 중 요구 문형이 든 몫"},CAL={n:"6~12시간 칸마다 점 개수",h:"칸마다 (댓글 1 + 공감 + 비공감) 합",c:"칸마다 2·min(이웃 공감 합, 이웃 비공감 합) ÷ 합 (지형의 갈등과 같은 식)",s:"칸마다 점들의 지도 위 평균 거리",m:"칸 무게중심과 이슈 전체 무게중심의 거리",d:"칸마다 요구 문형 댓글 ÷ 점 개수"};
  var rk=function(g){var q=BIDX.filter(function(z){return z[0]===g})[0];if(!q)return null;var o=mVals([q[1][0][0],q[1][0][1]],keys()),f=o.filter(function(z){return z.k===k})[0];return f?"이슈 "+o.length+"개 중 "+f.r+"위":null},RK={c:rk("갈등"),d:rk("요구")};
  var last=null;
  S.R.forEach(function(r,ri){var g=GRP[r.id];
@@ -1105,7 +1109,7 @@ function uniCombo(d,sp){
  var h=250,o=rowSvg(h,T0,T1),s=o[0],X=o[1],TOP=46,BOT=h-26,Y=function(z){return BOT-(BOT-TOP)*z},bx=function(i){return X(tm(sp[0]+(i+.5)*S.bin))};
  [0,.5,1].forEach(function(z){s.appendChild(E("line",{x1:TL,x2:TW-TR,y1:Y(z),y2:Y(z),stroke:"#e6e9f0"}));
   SER.forEach(function(q,qi){var v=q.mn+z*(q.mx-q.mn);s.appendChild(E("text",{x:TL-6,y:Y(z)+(qi?16:2),"text-anchor":"end","font-size":15,style:"fill:"+q.col+";font-weight:700"},q.r.fm(v)))})});
- s.appendChild(E("text",{x:TL+4,y:14,"font-size":12.5,style:"fill:#2b3350;font-weight:600"},"세로축(y) ↑ 눈금 값: 주황 = 반응 크기 (개/댓글) · 파랑 = 갈등 (0~1) · 각자 최소~최대에 맞춰 높이만 견줌"));
+ s.appendChild(E("text",{x:TL+4,y:14,"font-size":12.5,style:"fill:#2b3350;font-weight:600"},"세로축(y) ↑ 눈금 값: 주황 = 반응 크기 (독자 행동 수) · 파랑 = 갈등 (0~1) · 각자 최소~최대에 맞춰 높이만 견줌"));
  SER.forEach(function(q){var v=q.r.v,pts=[];v.forEach(function(x,i){if(x==null){pts.push(null);return}pts.push([bx(i),Y(q.z(x))])});
   var path="",pen=false;pts.forEach(function(p){if(!p){pen=false;return}path+=(pen?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1);pen=true});
   s.appendChild(E("path",{d:path,fill:"none",stroke:q.col,"stroke-width":3.2,"stroke-linejoin":"round","stroke-linecap":"round"}));
@@ -1311,13 +1315,12 @@ function vUni(m){
  // 지표 칸: 옛 ② 점수판 칸 모양 그대로 (그림 · 큰 숫자 · 순위), 눌러서 지도에 켜고 끔
  var td={};tileData(k).forEach(function(x){td[x[0]]=x.slice()});
  var gv=I.vals["갈등 대표"],gauge=H("div","");gauge.style.cssText="height:10px;border-radius:5px;background:#eef0f7;margin-top:8px;overflow:hidden";var gf=H("div","");gf.style.cssText="height:100%;width:"+(gv==null?0:Math.round(gv*100))+"%;background:#d66e00";gauge.appendChild(gf);
- var circ=H("div","");circ.style.cssText="display:flex;gap:6px;align-items:flex-end;margin-top:8px";[4,8,13].forEach(function(r){var e=H("span","");e.style.cssText="width:"+2*r+"px;height:"+2*r+"px;border-radius:50%;background:#6b7490;display:inline-block";circ.appendChild(e)});
- var mr=function(q){var a=0;for(var i=0;i<q.n;i++)a+=q.lk[i]+q.dl[i];return a/q.n},mv=mr(d),rk=Object.keys(D.cmap).map(function(q){return [q,mr(D.cmap[q])]}).sort(function(a,b){return b[1]-a[1]}).map(function(z){return z[0]}).indexOf(k)+1;
- var rnk=H("div","","이슈 "+Object.keys(D.cmap).length+"개 중 "+rk+"위 (큰 순)");rnk.style.cssText="font-size:12px;color:#6b7490;margin-top:4px";circ.appendChild(rnk);circ.style.flexWrap="wrap";
+ var circ=rxBar(k),mv=rxTot(k),rk=Object.keys(D.cmap).map(function(q){return [q,rxTot(q)]}).sort(function(a,b){return b[1]-a[1]}).map(function(z){return z[0]}).indexOf(k)+1;
+ var rnk=H("div","","이슈 "+Object.keys(D.cmap).length+"개 중 "+rk+"위 (큰 순)"+(rxCap(k)?" · 상한 이슈는 하한값":""));rnk.style.cssText="font-size:12px;color:#6b7490;margin-top:4px";circ.appendChild(rnk);
  var TS=[
   {key:null,x:td["참여도"],t:"이슈 생애",note:"지도에 안 겹침 (아래 줄)"},
   {key:"갈등",x:["갈등","","갈등 "+(gv==null?"-":Math.round(gv*100)+"%"),"","이웃 공감 · 비공감이 비슷한 정도",gauge,null,null],note:"켜면 지도: 점 색 · 배경"},
-  {key:"반응",x:["반응 크기","",mv.toFixed(1),"개/댓글","댓글 한 개가 받은 공감 + 비공감 평균 (점 크기)",circ,null,null],note:"켜면 지도: 점 크기"},
+  {key:"반응",x:["반응 크기","",rxFmt(mv)+(rxCap(k)?"+":""),"건","댓글 + 공감 + 비공감 (독자 행동 수)"+(rxCap(k)?" · 댓글 12,000개 상한, 하한값":""),circ,null,null],note:"켜면 지도: 점 크기 (댓글당 반응)"},
   {key:"다양성",x:td["다양성"],note:"켜면 지도: 퍼짐 원"},
   {key:"화제 이동",x:td["화제 이동"],note:"켜면 지도: 이동 화살표"},
   {key:"정서",x:td["정서"],note:"켜면 지도: 감정 판정 댓글 (고리) · 영역의 정서 낱말"},
