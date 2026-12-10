@@ -75,12 +75,19 @@ h1{font-size:23px}
 .leg{gap:8px 12px}
 [style*="230px minmax"],[style*="230px 1fr 180px"],[style*="minmax(0,1fr) 340px"],[style*="minmax(0,1.5fr) minmax(0,1fr)"]{grid-template-columns:minmax(0,1fr)!important}
 [style*="repeat(7"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-[style*="position:sticky"]{position:static!important}
+[style*="sticky"]{position:static!important}
 [style*="ew-resize"]{touch-action:none}
-[style*="min-width:220px"]{min-width:0!important;margin-left:0!important}
-body>div[style*="position:fixed"][style*="z-index:9"]{left:8px!important;right:8px!important;max-width:none!important;font-size:13px!important}
+[style*="min-width: 220px"],[style*="min-width:220px"]{min-width:0!important;margin-left:0!important}
+body>div[style*="fixed"][style*="z-index"]{left:8px!important;right:8px!important;max-width:none!important;font-size:13px!important}
 table{display:block;overflow-x:auto}
 canvas,svg,img{max-width:100%}
+}
+@media(max-width:760px){
+.row[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+.row[style*="grid-template-columns"]>*{grid-column:1!important;min-width:0}
+svg.tfw{min-width:760px}
+div:has(>svg.tfw){overflow-x:auto;-webkit-overflow-scrolling:touch}
+canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 }
 </style></head><body><div class="wrap">
 <h1>SIMPLE</h1>
@@ -287,7 +294,7 @@ function rankDots(sel,lab,col){ // 주제 (특검 · 북한 · 지방) 마다 �
  return sv}
 var EMB=0;
 function vIssue(m){
- if(!SEL||!D.issues[SEL])SEL=keys()[0];var r=D.issues[SEL],c=r.curve,col=COL(SEL),IT=D.issue_time&&D.issue_time[SEL],PK=bodyCurve(SEL).peak_day||c.peak_day; // 정점 날 = 기사 본문 받은 날 안에서 (이슈 지형과 같은 규칙)
+ if(!SEL||!D.issues[SEL])SEL=keys().filter(function(x){return x.indexOf("서울시장")>=0})[0]||keys()[0];var r=D.issues[SEL],c=r.curve,col=COL(SEL),IT=D.issue_time&&D.issue_time[SEL],PK=bodyCurve(SEL).peak_day||c.peak_day; // 정점 날 = 기사 본문 받은 날 안에서 (이슈 지형과 같은 규칙)
  if(!EMB){var bar=H("div","bar");bar.appendChild(H("b","","이슈 고르기"));bar.appendChild(issueSel(render));m.appendChild(bar)}
  var t0=1e18,t1=0;groupsFor(SEL).forEach(function(Gp){Gp[2].forEach(function(S){var T=tl(SEL,S[0]);(T&&T.pts||[]).forEach(function(p){var x=ts(p.t);t0=Math.min(t0,x);t1=Math.max(t1,x)})})}); // 공통 축 = 그린 점이 있는 범위 (드문 늦은 댓글로 늘어나지 않게)
  if(!t1){t0=ts(c.days[0]);t1=ts(c.days[c.days.length-1])+DAY}t0=Math.min(t0,ts(PK));t1=Math.max(t1,ts(PK)+DAY);
@@ -1044,7 +1051,7 @@ var MAPUI={};
 function mapSetW(h,sp){var c=(MS.lo+MS.hi)/2,w=h*30;MS.lo=Math.max(sp[0],Math.min(sp[1]-2*w,c-w));MS.hi=MS.lo+2*w;if(MS.hi>sp[1]){MS.hi=sp[1];MS.lo=Math.max(sp[0],MS.hi-2*w)}MS.w=h}
 function vMap(m){
  var C=D.cmap;if(!C){m.appendChild(H("div","card","갈등 지도 자료가 없다: "+((D.reasons&&D.reasons.cmap)||"")));return}
- var ks=Object.keys(C);if(!MS.k||!C[MS.k])MS.k=ks[0];var d=C[MS.k],sp=mapSpan(d);
+ var ks=Object.keys(C);if(!MS.k||!C[MS.k])MS.k=ks.filter(function(x){return x.indexOf("서울시장")>=0})[0]||ks[0];var d=C[MS.k],sp=mapSpan(d);
  if(MS.lo==null||MS.k!==MS._k){MS._k=MS.k;var bc=0,bn=-1,i;for(i=sp[0];i<=sp[1];i+=360){var n=0;for(var j=0;j<d.n;j++)if(d.t[j]>=i&&d.t[j]<i+1440)n++;if(n>bn){bn=n;bc=i+720}}MS.lo=Math.max(sp[0],bc-720);MS.hi=MS.lo+1440;MS.w=24;MS.sel=-1;MS.p=null}
  var bar=H("div","bar");bar.appendChild(H("b","","이슈 고르기"));var sel=document.createElement("select"),gg={};ks.forEach(function(k){var I=D.issues&&D.issues[k],c=I?(I.corpus||""):"";if(!gg[c]){gg[c]=document.createElement("optgroup");gg[c].label=c;sel.appendChild(gg[c])}var o=document.createElement("option");o.value=k;o.textContent=I?md(I.curve.days[0])+" "+I.label:k;if(k===MS.k)o.selected=true;gg[c].appendChild(o)});sel.onchange=function(){stopPlay();MS.k=sel.value;render()};bar.appendChild(sel);m.appendChild(bar);
  var c0=H("div","card");c0.appendChild(H("h2","","갈등 · 요구 · 정서 한 지도"));
@@ -1246,7 +1253,7 @@ function uniDraw(){var d=UNI.d,sp=UNI.sp,k=UNI.k,I=D.issues[k]||{},par=UNI.oc.pa
   if(d.pl){var lx=W-236,ly=G.H-38,gr=x.createLinearGradient(lx,0,lx+180,0);[-2,-1,0,1,2].forEach(function(v,jj){gr.addColorStop(jj/4,emoCol(v))});x.fillStyle="rgba(255,255,255,.92)";x.fillRect(lx-8,ly-22,232,58);x.fillStyle=gr;x.fillRect(lx,ly,180,10);x.fillStyle="#2b3350";x.font="700 11px sans-serif";x.textAlign="left";x.fillText("강한 부정",lx,ly+24);x.textAlign="center";x.fillText("중립",lx+90,ly+24);x.textAlign="right";x.fillText("긍정",lx+180,ly+24);x.textAlign="left";x.fillText("점 색 = 극성 (LLM 판정 또는 모델 추정)",lx-4,ly-8)}}
  var notes=[],P=function(c){return [G.sx(c[0]),G.sy(c[1])]};
  notes.push("<b>점</b> = 댓글 (최대 12,000개 표본)"+(on["갈등"]?" · 색: 파랑 = 공감 받음, 빨강 = 비공감 받음, 보라 = 둘 다, 회색 = 반응 없음 · 배경 주황 진할수록 갈등 큼":" · 갈등 꺼짐: 색 · 배경 없음")+(on["반응"]?" · 크기 = 받은 반응 수":" · 크기 모두 같음"));
- if(on["요구"])notes.push(UNI.rg?"<b>파란 점선 네모</b> = 요구 낱말을 센 영역 (지도를 끌어 지정 · 한 번 누르면 지움). 옆 상자 = 그 영역 · 지금 시간 창 요구 댓글의 두드러진 낱말":"<b>요구 낱말 상자</b> = 구획 다섯 곳 둘레 (점선) 에서 알아서 계산, 시간 창을 따라 바뀜. 지도를 끌어 영역을 지정하면 그 영역만 계산");
+ if(on["요구"])notes.push(UNI.rg?"<b>파란 점선 네모</b> = 요구 낱말을 센 영역 (지도를 끌어 지정 (폰은 길게 누른 채 끌기) · 한 번 누르면 지움). 옆 상자 = 그 영역 · 지금 시간 창 요구 댓글의 두드러진 낱말":"<b>요구 낱말 상자</b> = 구획 다섯 곳 둘레 (점선) 에서 알아서 계산, 시간 창을 따라 바뀜. 지도를 끌어 영역을 지정하면 그 영역만 계산");
  if(on["정서"])notes.push(d.ee?"<b>정서</b>: <b>모든 점</b>의 색 = 추정 극성 (진한 빨강 강한 부정 → 연한 베이지 중립 → 파랑 긍정). LLM 이 직접 읽은 댓글(이슈당 약 190건)은 읽은 극성 그대로 (감정 없음 = 중립색), 나머지 점은 판정 댓글 약 2,850건으로 학습한 간단한 모델 (임베딩 + 글자 n-gram → 로지스틱 · 릿지) 의 추정 (5-겹 교차검증 극성 상관 0.57, 감정 유무 AUC 0.86 · 중간 정도). 점에 마우스를 올리면 값이 뜬다. 옆 상자 = 영역 · 시간 창 안 감정 댓글의 두드러진 낱말 (나머지 감정 댓글과 견줌)":"정서: 이 이슈는 정서 판정 댓글이 지도에 없다");
  // 다양성: 창 안 댓글이 차지한 지도 칸 (격자) 을 칠하고, 점 수를 맞춘 점유율을 이슈 전체와 견줌
  if(on["다양성"]){var okd=nin>=UMIN.win,allI=d.t.map(function(_,i){return i}),ids=okd?inl:allI;
@@ -1290,7 +1297,7 @@ function cardWords(L,col){ // 카드 낱말: 비율 큰 순 6개, 글자 크기 
  return "<div style='color:"+col+"'>"+L.map(function(x){var f=Math.round(11+8*Math.sqrt(x[1]/mx));return "<div style='display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-weight:800;line-height:1.3;font-size:"+f+"px'><span>"+gEsc(x[0])+"</span><span>"+Math.round(100*x[1])+"%</span></div>"}).join("")+"</div>"}
 function emoCol(v){var S=[[-2,[127,29,18]],[-1,[216,128,107]],[0,[233,229,216]],[1,[122,166,214]],[2,[47,106,168]]];v=Math.max(-2,Math.min(2,v));for(var i=1;i<5;i++)if(v<=S[i][0]){var a=S[i-1],b=S[i],f=(v-a[0])/(b[0]-a[0]);return "rgb("+a[1].map(function(c,j){return Math.round(c+(b[1][j]-c)*f)}).join(",")+")"}}
 function tfSvg(k,kind){ // 시간 흐름 칸: 시기별 (댓글 수가 같은 5 토막) 낱말 + 비율. 요구 = 지도 점 표본의 요구 댓글, 정서 = LLM 이 읽은 표본 댓글
- var d=(D.cmap||{})[k],NB=5,W=TW,isE=kind==="e",pal=isE?"#b0433b":"#2f6f9f",mk=function(h){return E("svg",{viewBox:"0 0 "+W+" "+h})},msg=function(t){var s=mk(40);s.appendChild(E("text",{x:TL+4,y:24,"font-size":15,style:"fill:#6b7490"},t));return s};
+ var d=(D.cmap||{})[k],NB=5,W=TW,isE=kind==="e",pal=isE?"#b0433b":"#2f6f9f",mk=function(h){return E("svg",{viewBox:"0 0 "+W+" "+h,"class":"tfw"})},msg=function(t){var s=mk(40);s.appendChild(E("text",{x:TL+4,y:24,"font-size":15,style:"fill:#6b7490"},t));return s};
  if(!d||(isE&&!d.ee))return msg("지도 점 자료가 없어 시기별 낱말을 못 그림");
  var pts=[],i,j;if(isE)d.ee.i.forEach(function(q,jj){pts.push({t:d.t[q],j:jj})});else for(i=0;i<d.n;i++)pts.push({t:d.t[i],i:i,dm:d.dp[i+1]>d.dp[i]});
  if(pts.length<NB*20)return msg("표본 댓글이 "+pts.length+"건뿐이라 시기별로 나누지 않음");
@@ -1334,7 +1341,7 @@ function uniCards(d,w,nin){UNI.cloud.style.display="none";var ov=UNI.ov;if(!ov)r
   ov.appendChild(bxx);var bh=bxx.offsetHeight,ty=Math.max(2,Math.min(Hh-bh-2,y0));placed.forEach(function(o){if(!(bx+BW<o[0]||o[0]+BW<bx||ty+bh<o[1]||o[1]+o[2]<ty))ty=o[1]+o[2]+4});ty=Math.max(2,Math.min(Hh-bh-2,ty));bxx.style.top=ty+"px";placed.push([bx,ty,bh])})})}
 function vUni(m){
  var C=D.cmap;if(!C){m.appendChild(H("div","card","지도 자료가 없다: "+((D.reasons&&D.reasons.cmap)||"")));return}
- var ks=Object.keys(C);if(!SEL||!C[SEL])SEL=ks[0];UNI.k=SEL;var k=UNI.k,d=C[k],sp=mapSpan(d);UNI.d=d;UNI.sp=sp;UNI.ex=[];
+ var ks=Object.keys(C);if(!SEL||!C[SEL])SEL=ks.filter(function(x){return x.indexOf("서울시장")>=0})[0]||ks[0];UNI.k=SEL;var k=UNI.k,d=C[k],sp=mapSpan(d);UNI.d=d;UNI.sp=sp;UNI.ex=[];
  if(UNI._k!==k){UNI._k=k;UNI.rg=null;var bc=0,bn=-1,i;for(i=sp[0];i<=sp[1];i+=360){var n=0;for(var j=0;j<d.n;j++)if(d.t[j]>=i&&d.t[j]<i+1440)n++;if(n>bn){bn=n;bc=i+720}}MS.k=k;MS._k=k;MS.lo=Math.max(sp[0],bc-720);MS.hi=MS.lo+1440;MS.w=24;MS.sel=-1;if(Q.get("mw"))mapSetW(+Q.get("mw"),sp)}
  var bar=H("div","bar");bar.appendChild(H("b","","이슈 고르기"));var sel=document.createElement("select"),gg={};ks.forEach(function(q){var I=D.issues&&D.issues[q],c=I?(I.corpus||""):"";if(!gg[c]){gg[c]=document.createElement("optgroup");gg[c].label=c;sel.appendChild(gg[c])}var o=document.createElement("option");o.value=q;o.textContent=I?md(I.curve.days[0])+" "+I.label:q;if(q===k)o.selected=true;gg[c].appendChild(o)});sel.onchange=function(){SEL=sel.value;go("uni",SEL)};bar.appendChild(sel);m.appendChild(bar);
  var c0=H("div","card"),I=D.issues[k],t_=H("h2","",I.label);t_.appendChild(H("span","tag",I.corpus));c0.appendChild(t_);
@@ -1467,5 +1474,13 @@ document.addEventListener("touchmove",function(e){if(t0){e.preventDefault();fire
 function end(e){if(t0){var t=e.changedTouches[0];fire("mouseup",t);t0=null}}
 document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
 var rt;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){if(window.__mw!==innerWidth){var f=window.__mw;window.__mw=innerWidth;if(f&&typeof render==="function")try{render()}catch(x){}}},250)});window.__mw=innerWidth})();
+</script>
+<script>/* 터치: 지도 영역 지정 = 길게 누른 채 끌기 */
+(function(){var T=null,P=null,tm=0,act=false;function fire(n,q){T.dispatchEvent(new MouseEvent(n,{bubbles:true,cancelable:true,view:window,clientX:q.clientX,clientY:q.clientY,screenX:q.screenX,screenY:q.screenY}))}
+document.addEventListener("touchstart",function(e){var t=e.target;if(e.touches.length!==1||!t||t.nodeType!==1||getComputedStyle(t).cursor!=="crosshair")return;T=t;var q=e.touches[0];P={clientX:q.clientX,clientY:q.clientY,screenX:q.screenX,screenY:q.screenY};act=false;clearTimeout(tm);tm=setTimeout(function(){act=true;if(navigator.vibrate)navigator.vibrate(15);fire("mousedown",P)},350)},{passive:true});
+document.addEventListener("touchmove",function(e){if(!T)return;var q=e.touches[0];if(!act){if(Math.abs(q.clientX-P.clientX)+Math.abs(q.clientY-P.clientY)>12){clearTimeout(tm);T=null}return}e.preventDefault();fire("mousemove",q)},{passive:false});
+function end(e){if(!T)return;clearTimeout(tm);if(act){e.preventDefault();fire("mouseup",e.changedTouches[0])}T=null;act=false}
+document.addEventListener("touchend",end,{passive:false});document.addEventListener("touchcancel",end,{passive:false});
+document.addEventListener("contextmenu",function(e){if(T)e.preventDefault()})})();
 </script>
 </body></html>
