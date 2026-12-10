@@ -89,17 +89,7 @@ canvas,svg,img{max-width:100%}
 <div class="sub" id="meta">불러오는 중...</div>
 <div class="tabs" id="tabs"></div>
 <div id="main"></div>
-<div class="card"><details><summary class="sub" style="font-weight:600;cursor:pointer">용어 풀이 · 읽을 때 알아둘 것</summary>
-<ul class="note">
-<li><b>이슈</b> = 사건 키워드가 제목에 든 기사의 모음 (16개). 소속은 제목 기준이고, 이름 옆 "묶음" (예: 9/21~10/6) 은 기사를 수집한 기간일 뿐 상위 주제가 아니다.</li>
-<li><b>갈래</b> = 한 이슈 안에서 내용이 비슷한 기사끼리 묶은 덩어리 (복잡도에서 쓴다).</li>
-<li><b>관점</b> = 이슈 생애 · 다양성 · 화제 이동 (이슈 단위) | 갈등 · 정서 · 요구 (의미 지도). 파급력은 화제 이동으로 이름을 바꿨고 이슈 간 영향은 신호 없어 폐기, 옹호와 비난은 요구의 대상으로 흡수 (④ 여섯 관점). 복잡도는 파급력 세부로, 보편성은 측정 불가로 폐기. <b>지표</b> = 관점을 숫자로 재는 구체적인 값 (한 관점에 지표가 여럿일 수 있다).</li>
-<li><b>이슈 전체 값</b> = 그 이슈의 모든 기사 · 댓글로 한 번에 잰 값. 시간 줄의 점선이고, 시간 구간 값들의 평균이 아니다. <b>순위</b> = 이슈 16개 중 순위 (큰 값이 1위). 비교할 이슈가 적어 순위는 거칠다.</li>
-<li><b>시간 구간</b> = 3시간마다 앞뒤 6시간 (12시간) 에 든 글로 잰 한 점. 글이 모자라면 24 · 48시간으로 넓힌다.</li>
-<li>값은 우리가 수집한 기사 · 댓글 전체로 잰 것이고 일부를 뽑은 추정이 아니다. 수집되지 않은 기사 · 댓글은 반영되지 않는다.</li>
-<li>갈등은 공감 · 비공감 반응만 본다. 보편성은 낱말 사전으로 센 값이라 글의 뜻을 이해한 판단이 아니고 틀릴 수 있다 - 시간 줄을 눌러 실제 댓글로 확인할 것.</li>
-
-</ul></details></div></div>
+</div>
 <script>
 var D=null,Q=new URLSearchParams(location.search),V=(Q.get("v")||"land"),SEL=Q.get("i"),PSEL=Q.get("p")||"댓글 흐름",BSEL=Q.get("b")||"참여도",TM=Q.get("tm")||"cal",WSEL=+(Q.get("w")||12);
 var PAL=["#4e79a7","#f28e2b","#e15759","#76b7b2","#59a14f","#edc948","#b07aa1","#ff9da7","#9c755f","#8c8c8c"];
@@ -1064,7 +1054,7 @@ function vMap(m){
  ss.style.cssText="width:100%;max-width:1000px;display:block"; var rw=H("div","");rw.style.cssText="position:sticky;top:6px;max-height:calc(100vh - 12px);overflow:auto";var right=H("div","");rw.appendChild(right);row.appendChild(rw);MAPUI.right=right;c0.appendChild(row);
  var lg2=H("div","leg");lg2.innerHTML='<span><i style="background:rgb(76,120,199)"></i>공감만</span><span><i style="background:rgb(199,84,61)"></i>비공감만</span><span><i style="background:rgb(120,70,130)"></i>둘 다</span><span><i style="background:#a09e96"></i>반응 없음</span><span>점 크기 = 반응 수</span><span><i style="background:rgb(214,110,0)"></i>배경 진할수록 갈등 큼 (갈등 = 이웃 공감 합과 비공감 합이 비슷할수록 1) 또는 참여도 큼 (참여도 버튼)</span>';c0.appendChild(lg2);m.appendChild(c0);
  var sm=H("div","card");sm.appendChild(H("h2","","시간 대로 나란히: 같은 눈금 · 같은 구획으로 6 토막"));sm.appendChild(H("p","","댓글의 99% 가 든 기간 (앞뒤 0.5% 꼬리 뺌) 을 6 토막으로 나눠 같은 색 눈금 (이슈 전체 기준) 으로 그렸다. 지형이 토막마다 다르게 나오면 구획의 성격이 시간에 따라 바뀐 것이다. 누르면 위 큰 지도가 그 토막으로 간다."));var th=H("div","");th.style.cssText="display:grid;grid-template-columns:repeat(3,1fr);gap:14px";sm.appendChild(th);MAPUI.th=th;m.appendChild(sm);
- var nt=H("div","card");nt.innerHTML='<h2>읽을 때 알아둘 것</h2><ul class="note"><li>지도 위치는 댓글 뜻 (임베딩) 이라 <b>주제 지도</b>이다. 배경은 두 가지다: <b>참여도</b> = 그 주제 근처 다른 기사 댓글이 받은 반응 수, <b>갈등</b> = 그 근처 댓글들이 받은 공감 합과 비공감 합이 얼마나 비슷한가 (0 = 한쪽으로 쏠림, 1 = 반반). 갈등은 "동의와 비동의 반응이 함께 달린 곳" 까지만 말하며, 의견이 서로 대립한다는 뜻은 아니다 (비공감은 말투 · 중복 때문일 수도 있음).</li><li>점 색은 <b>그 댓글 자신이 받은 반응</b>이고, 정서 판정은 점에 쓰지 않는다 (이웃 일치 κ .17). 정서는 구획 카드 막대에 참고용으로만 있다.</li><li>구획은 이슈 전체로 정했고, 요구 낱말 · 정서 · 지형은 창 안 댓글로 다시 센다. 창 안 댓글이 적으면 지형이 옅어지고 카드 숫자 · 낱말이 흔들린다 (구획의 요구 댓글 8개 미만이면 클라우드를, 댓글 30개 미만이면 정서 막대를 숨김).</li><li>공감 · 비공감 수는 수집 시점까지 쌓인 값이라 오래된 댓글일수록 크다 (노출 효과). 누가 누구에게 눌렀는지는 모른다.</li><li>댓글 원문은 서버로 열 때만 보인다 (스냅숏에서는 점에 올려도 안 뜸).</li></ul>';m.appendChild(nt);
+ 
  MAPUI.d=d;MAPUI.sp=sp;mapDraw();mapThumbs();if(!MS._sc||MS._sc!==MS.k){MS._sc=MS.k;window.scrollTo(0,Math.max(0,col.getBoundingClientRect().top+scrollY-6))}
  oc.addEventListener("mousemove",function(ev){mapHover(ev)});oc.addEventListener("mouseleave",function(){tipEl().style.display="none"});
  oc.addEventListener("click",function(ev){var rr=oc.getBoundingClientRect(),g=d.grid,G=MAPUI.geo,px=(G.ux(ev.clientX-rr.left)-g.x0)/g.cell,py=(G.uy(ev.clientY-rr.top)-g.y0)/g.cell,l=g.lab.charCodeAt(Math.floor(py)*g.nx+Math.floor(px))-49;MS.sel=l>=0&&l!==MS.sel?l:-1;mapCards()})}
@@ -1378,7 +1368,7 @@ function vUni(m){
  var cs=H("div","");cs.appendChild(uniGH("반응 크기 · 갈등","조용히 지나간 이슈인가, 큰 반응을 부른 이슈인가 · 모두가 동의하는 이슈인가, 여론이 갈라진 이슈인가"));cs.appendChild(H("p","small","위 지도의 점 표본에서 계산한 두 줄을 한 그림에 겹쳤다 (점 30개 이상인 시간 칸만). 피크 = 각 줄이 가장 높은 칸, 아래에 그 칸의 댓글을 붙였다."));
  var ser=uniCombo(d,sp);cs.appendChild(ser);
  var fl=H("div","");EMB=1;try{vIssue(fl)}finally{EMB=0}var h2e=fl.querySelector("h2");if(h2e){h2e.textContent="시간 흐름";var tg_=h2e.nextSibling;h2e.parentNode.insertBefore(H("p","small","지표마다 맞춘 그래프 (이슈 전체 기사 · 댓글 기준). 줄에 마우스를 올리면 그 시각 값, 누르면 그 구간의 기사 · 댓글 원문이 아래에 열린다."),tg_&&tg_.tagName==="P"?tg_:null);if(tg_&&tg_.tagName==="P")tg_.remove()}var g2e=fl.querySelector("[id='g-정서']")||fl.querySelector("[id='g-요구']");if(g2e)g2e.parentNode.insertBefore(cs,g2e);else fl.appendChild(cs);var dv=H("div","");dv.appendChild(uniGH("다양성","한 가지 이야기만 하는 이슈인가, 여러 갈래 이야기가 나오는 이슈인가"));dv.appendChild(uniDiv(d,sp,"div"));dv.appendChild(uniGH("화제 이동","화제가 한자리에 머무는 이슈인가, 다른 문제로 옮겨 간 이슈인가"));dv.appendChild(uniDiv(d,sp,"drift"));var cd_=fl.querySelector(".card"),dt_=cd_&&cd_.querySelector("details");if(dt_)cd_.insertBefore(dv,dt_);else if(cd_)cd_.appendChild(dv);m.appendChild(fl);
- var nc=H("div","card");nc.innerHTML='<h2>읽을 때 알아둘 것</h2><ul class="note"><li>이 화면의 지도와 시간 줄은 점은 이슈마다 댓글 표본 (최대 12,000개) 이고, 시간 줄 값은 모두 이 표본 점에서 계산했다. 그 아래 시간 흐름 칸은 이슈 전체 기사 · 댓글로 지표마다 맞춤 그래프를 그린 것이다.</li><li><b>요구 낱말</b> = 지도에서 끌어 고른 영역 · 지금 시간 창 안 요구 문형 댓글 60건 이상에서 5회 이상 나오고, 이슈의 나머지 요구 댓글보다 상대적으로 많이 나온 낱말. 몫(%) = 그 낱말이 든 요구 댓글의 비율. 요구 댓글은 이슈 전체의 10~25% 라 작은 영역 · 창에선 구름이 안 나올 수 있다. 분류가 아니라 낱말 분포이다.</li><li><b>다양성 · 화제 이동 그림</b>은 지도 위 퍼짐 · 중심 거리라 (두 값은 따로 그림. 옮겨 갈수록 한곳으로 몰리는 이슈가 많음) 칸의 지수 값 (임베딩 쌍거리) 과 다르다. <b>화제 이동</b> 화살표는 p&lt;.05 이슈만이고, 창 안 값은 검정하지 않은 앞 · 뒤 절반 비교이다. 창이 작으면 이슈 전체 값을 회색으로 보인다.</li><li><b>반응 크기</b> = 댓글이 받은 공감 + 비공감 수 (점 크기).</li></ul>';m.appendChild(nc);
+ 
  UNI.tc=tc;UNI.oc=oc;UNI.ser=ser;UNI.wl=wl;UNI.tb=tb;UNI.notes=nt;paintOn();
  if(UNI.mu)window.removeEventListener("mouseup",UNI.mu);var ds=null,pvd=H("div","");pvd.style.cssText="position:absolute;border:2px dashed #2f6f9f;background:rgba(47,111,159,.12);pointer-events:none;display:none";mp.appendChild(pvd);
  var tip=H("div","");tip.style.cssText="position:absolute;pointer-events:none;display:none;background:rgba(255,255,255,.96);border:1px solid #5d667e;border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.4;box-shadow:0 2px 8px rgba(30,40,70,.2);z-index:5;max-width:260px";mp.appendChild(tip);
