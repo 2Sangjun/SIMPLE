@@ -4,7 +4,7 @@ D77 수집 기록 보고서 (설계 docs/coverage.md, 결과 보기 전에 고�
 
 기사 (D70 기사 = index_arts.json) 마다 최상위 댓글 수 (삭제 포함) · 받은 자리 · 수집 몫 · 작성자 삭제 몫 · 관찰 시간.
 주제마다 삭제 추이 (전부 받은 기사, 후반 − 전반) · M5 Manski 경계 (삭제 댓글 유해 0 / 1).
-python pipeline/coverage.py   (index_data.py · social_mbti.py 다음)
+python pipeline/collect_coverage.py   (index_data.py · social_mbti.py 다음)
 """
 import json, os, sys, zlib
 from datetime import datetime
@@ -89,7 +89,7 @@ def report(S, order):
     p = lambda v, k=0: "—" if v is None else f"{100 * v:.{k}f}%"
     f = lambda v, k=3: "—" if v is None else f"{v:+.{k}f}"
     ci = lambda o: "—" if o["mean"] is None else f"{f(o['mean'])} [{f(o['ci'][0])}, {f(o['ci'][1])}] (기사 {o['n']})"
-    L = ["# D77 수집 기록 보고서", "", "`python pipeline/coverage.py` 가 만든다 - 손으로 고치지 말 것. 설계 = [coverage.md](coverage.md) (결과 보기 전에 고정, 커밋 acce0e6). 기사 = D70 기사 (댓글 30 이상). 받아 둔 자료만 씀 (요청 없음).", "",
+    L = ["# D77 수집 기록 보고서", "", "`python pipeline/collect_coverage.py` 가 만든다 - 손으로 고치지 말 것. 설계 = [coverage.md](coverage.md) (결과 보기 전에 고정, 커밋 acce0e6). 기사 = D70 기사 (댓글 30 이상). 받아 둔 자료만 씀 (요청 없음).", "",
          "## 얼마나 받았나", "", "| 주제 | 기사 | 최상위 댓글 (삭제 포함) | 받은 자리 | 전부 받은 기사 | 그 기사들의 댓글 몫 | 큰 기사 댓글 몫 | 큰 기사 수집 몫 가운데 |", "|---|---|---|---|---|---|---|---|"]
     for T in order:
         s = S[T]; L.append(f"| {T} | {s['matched']} / {s['n']} | {s['C']:,} | {s['G']:,} | {p(s['full_share'])} | {p(s['C_full_share'])} | {p(s['C_big_share'])} | {p(s['cov_big_med'])} |")
