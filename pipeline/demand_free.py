@@ -38,14 +38,16 @@ def load():
     import multiview_issue_time as MT
     F = members("main"); data = {}
     for name, ts, EV, d0, d1 in SRC_ALL:
-        D, row, ref = MT.combine_h(ts); per = {}
+        try: D, row, ref = MT.combine_h(ts)
+        except (ValueError, FileNotFoundError): row = None   # 시각 파일 (SPLIT_DIR) 없는 컴퓨터: URL 첫 등장 기준 (중복 제거 같음)
+        per = {}
         for T in ts:
             for x in rows(f"{topics.load()[T]['d']}/full_comments.jsonl"):
-                i = row.get(x.get("u", "").split("?")[0])
+                u0 = x.get("u", "").split("?")[0]; i = u0 if row is None else row.get(u0)
                 if i is None or i in per: continue
                 per[i] = [" ".join(c["text"].split()) for c in x.get("comments", []) if (c.get("level") or 1) in (1, "1") and ok(c)]
         for iss, urls in F[name].items():
-            T = [t for u in urls for t in per.get(row.get(u), [])]
+            T = [t for u in urls for t in per.get(u if row is None else row.get(u), [])]
             if T: data[f"{name[:2]} · {iss}"] = T
     return data
 

@@ -379,6 +379,8 @@ function timeRel(m,P,ks){var lab=P[1],c2=H("div","card");c2.appendChild(H("h2","
   hit.addEventListener("mouseleave",function(){hl(null);tip.style.display="none"});hit.addEventListener("click",function(){go("issue",k)});
   s.appendChild(g);var e=pts[pts.length-1];s.appendChild(E("text",{x:X(e.x)+4,y:Y(e.v)+3,"font-size":12,style:"fill:"+(grey?"#4d556b":COL(k))},D.issues[k].label.slice(0,6)))});
  c2.appendChild(s);m.appendChild(c2)}
+function conRatio(v){return v==null?"-":Math.round(v*100)+"%"} // 갈등 값 v (=2·min÷합, 0~1): 100% = 공감 : 비공감 5 : 5, 0% = 한쪽뿐
+function conGauge(v){var g=H("div","");g.style.cssText="height:10px;border-radius:5px;background:#eef0f7;margin-top:8px;overflow:hidden";var f=H("div","");f.style.cssText="height:100%;width:"+(v==null?0:Math.round(v*100))+"%;background:#c24d39";g.appendChild(f);return g}
 function WOF(lab){if(DAILY[lab])return 30;for(var i=0;i<PERS.length;i++)if(PERS[i][1]===lab)return GREY(lab)?48:12;return 12}
 // ③ 지수 별 주제 비교 (12/07): ② 점수판 칸을 그대로 이슈마다 하나씩 늘어놓음. 같은 큰 숫자 · 같은 그림 · 같은 기울기 화살표, 기준 숫자 큰 순.
 function rxTot(k){var q=D.cmap&&D.cmap[k];if(!q)return null;var a=q.n;for(var i=0;i<q.n;i++)a+=q.lk[i]+q.dl[i];return a} // 독자 행동 수 = 댓글 + 공감 + 비공감 (② 반응 크기 칸과 같은 값, 댓글 12,000개 상한 이슈는 하한값)
@@ -390,13 +392,13 @@ function rxMean(k){var q=D.cmap&&D.cmap[k];if(!q)return null;var a=0;for(var i=0
 var BIDX=[["참여도",[["정점까지",function(k){return lifeNums(k).toPeak},"일",0],["반감까지",function(k){return lifeNums(k).half},"일",0]],"정점까지 일수 (늦게 달아오른 순)"],
  ["갈등",[["갈등",function(k){var v=D.issues[k].vals["갈등 대표"];return v==null?null:v*100},"%",0]],"갈등 큰 순"],
  ["반응 크기",[["독자 행동",rxTot,"건",0]],"독자 행동 수 큰 순 (댓글 12,000개 상한 이슈는 하한값)"],
- ["다양성",[["댓글 쌍거리",function(k){return D.issues[k].vals["다양성"]},"",3]],"댓글 쌍거리 (다른 기사 쌍) 큰 순"],
+ ["다양성",[["실효 갈래",function(k){return D.issues[k].vals["다양성"]},"개",1]],"실효 갈래 수 많은 순 (고르게 큰 이야기 갈래가 많을수록 큼)"],
  ["화제 이동",[["초과 이동 (×100)",function(k){var v=D.issues[k].vals["화제 이동"];return v==null?null:v*100},"",2]],"초과 이동 큰 순 (p<.05 아닌 이슈는 '이동 없음'으로 순위 밖)"],
  ["요구",[["요구한 댓글",function(k){var x=(D.issue_time[k]||{})["요구 있음"];return x&&x.pv!=null?x.pv*100:null},"%",1]],"요구한 댓글 몫 (낱말은 칸 안에)"]];
 // ② 이슈 상세의 지표 칸 한 개 (이름으로 고름). 갈등 · 반응 크기 칸은 ② 와 같은 모양으로 여기서 만든다
 function uniTileX(k,name){var I=D.issues[k],td=tileData(k).filter(function(t){return t[0]===name})[0];
- if(name==="갈등"){var gv=I.vals["갈등 대표"],gauge=H("div","");gauge.style.cssText="height:10px;border-radius:5px;background:#eef0f7;margin-top:8px;overflow:hidden";var gf=H("div","");gf.style.cssText="height:100%;width:"+(gv==null?0:Math.round(gv*100))+"%;background:#c24d39";gauge.appendChild(gf);
-  return ["갈등","","갈등 "+(gv==null?"-":Math.round(gv*100)+"%"),"","이웃 공감 · 비공감이 비슷한 정도",gauge,null,null]}
+ if(name==="갈등"){var gv=I.vals["갈등 대표"],gauge=conGauge(gv);
+  return ["갈등","","갈등 "+conRatio(gv),"","비슷한 댓글끼리 공감 · 비공감이 반반인 정도 (100% = 반반, 0% = 한쪽뿐)",gauge,null,null]}
  if(name==="반응 크기"){var mv=rxTot(k);
   return ["반응 크기","",mv==null?"-":rxFmt(mv)+(rxCap(k)?"+":""),"건","댓글 + 공감 + 비공감 (독자 행동 수)"+(rxCap(k)?" · 댓글 12,000개 상한, 하한값":""),rxBar(k),null,null]}
  if(name==="참여도"&&td){td=td.slice();td[0]="이슈 생애"}return td}
@@ -410,6 +412,7 @@ function levelStrip(Bq,ks){var W=1240,L=150,R=24,rowH=74,mts=Bq[1].filter(functi
    o+="<g class='dg' data-k='"+gEsc(x.k)+"' style='cursor:pointer'><title>"+gEsc(D.issues[x.k].label+" · "+mFmt(mt,x.v)+" · "+x.r+"위/"+vs.length)+"</title><circle cx='"+cx.toFixed(1)+"' cy='"+cy+"' r='9' fill='"+COL(x.k)+"' stroke='#fff' stroke-width='1.5'/><text x='"+cx.toFixed(1)+"' y='"+(cy+3.5)+"' font-size='10' font-weight='700' fill='#fff' text-anchor='middle' pointer-events='none'>"+x.r+"</text></g>"});
   mt.rk=vs.length});
  var d=H("div","");d.innerHTML="<svg viewBox='0 0 "+W+" "+H0+"' width='100%' style='display:block'>"+o+"</svg>";return {el:d,ranks:ranks}}
+var WHY={"갈등":"여론 분열: 독자 반응이 한쪽으로 모이지 않고 갈라진 정도 (집단 양극화 관점)","화제 이동":"의제 이동: 댓글이 다루는 화제가 시간 따라 어디로 옮겨 갔나 (의제 설정 관점)","반응 크기":"사회적 증거: 남들이 반응한 정도가 다음 독자의 반응을 부르는 단서가 됨","참여도":"이슈 관심 주기: 이슈는 터지고, 식고, 가끔 다시 불붙는 주기를 탐 (관심 주기 관점)"};
 function vBoard(m){
  var bar=H("div","bar");bar.appendChild(H("b","","지수 고르기"));
  BIDX.forEach(function(q){var a=H("a","pill"+(q[0]===BSEL?" on":""),q[0]==="참여도"?"이슈 생애":q[0]);a.href="?v=view&b="+encodeURIComponent(q[0]);a.style.textDecoration="none";
@@ -417,7 +420,7 @@ function vBoard(m){
  var Bq=BIDX.filter(function(q){return q[0]===BSEL})[0]||BIDX[0],ks=keys().slice(),qg=GROUPS.filter(function(g){return g[0]===Bq[0]})[0];
  var mt0=Bq[1][0],v0=mVals(mt0,ks),ord=v0.map(function(x){return x.k});ks.forEach(function(k){if(ord.indexOf(k)<0)ord.push(k)});
  var c1=H("div","card");c1.appendChild(H("h2","",(Bq[0]==="참여도"?"이슈 생애":Bq[0])+" - 수준 겹쳐 보기"));
- c1.appendChild(H("p","",(qg?qg[1]+"? ":"")+"점 하나 = 이슈 하나, 같은 줄은 같은 눈금 (왼쪽 작음 → 오른쪽 큼). 점 안 숫자 = 그 줄의 순위 (큰 순). 점이나 카드에 마우스를 올리면 같은 이슈가 모두 켜진다."));
+ c1.appendChild(H("p","",(qg?qg[1]+"? ":"")+(WHY[Bq[0]]?WHY[Bq[0]]+". ":"")+"점 하나 = 이슈 하나, 같은 줄은 같은 눈금 (왼쪽 작음 → 오른쪽 큼). 점 안 숫자 = 그 줄의 순위 (큰 순). 점이나 카드에 마우스를 올리면 같은 이슈가 모두 켜진다."));
  var ls=levelStrip(Bq,ks);c1.appendChild(ls.el);m.appendChild(c1);
  var cd=H("div","card");cd.appendChild(H("h2","",(Bq[0]==="참여도"?"이슈 생애":Bq[0])+" - 이슈 "+ord.length+"개 카드"));
  cd.appendChild(H("p","","② 이슈 상세의 지표 칸과 같은 값 · 같은 칸. 순서 = "+Bq[2]+" 큰 순. 카드의 순위 = 위 줄과 같은 순위. 카드를 누르면 그 이슈의 ② 화면."));
@@ -806,9 +809,9 @@ var CUSTOM={
    var tt=D.issues[k].trend,EL=tt&&tt.emo_lab,tb="",td="padding:2px 3px;border-top:1px solid #e6e9f0;vertical-align:top;";
    EMK.forEach(function(x){var L=IT["정서 "+EMN[x]]||{},ls=EL?EL.labs.filter(function(l,i){return EL.sign[i]===x}).join(" · "):"";tb+="<tr><td style='"+td+"white-space:nowrap'><span style='color:"+EMC[x]+"'>■</span> "+EMN[x]+"</td><td style='"+td+"text-align:right;font-weight:700'>"+pc(L.pv)+"</td><td style='"+td+"color:#5d667e'>"+ls+"</td></tr>"});
    var tw=H("div","");tw.style.cssText="margin-top:8px;font-size:12px;line-height:1.4";tw.innerHTML="<div style='color:#5d667e;margin-bottom:3px'>몫 = 1순위 라벨이 그 부호인 댓글 ÷ 전체 댓글 (KOTE 43 라벨 중 확률 최대가 1순위).</div><table style='border-collapse:collapse;width:100%;max-width:640px'>"+tb+"</table>";vv.appendChild(tw)}},
- "#cloud":{svg:function(k,t0,t1,col){return (D.cmap||{})[k]?tfSvg(k,"d"):cloudSvg((D.issues[k]||{}).demand_words,"요구 낱말 없음","요구한 댓글")},
+ "#cloud":{svg:function(k,t0,t1,col){return (D.cmap||{})[k]?tfSvg(k,"d"):cloudSvg((D.issues[k]||{}).demand_words,((D.issues[k]||{}).demand_obj||{}).none?"목적어 있는 요구가 적어 낱말 구름 없음":"요구 낱말 없음","요구한 댓글")},
   val:function(k,vv){var I=D.issues[k]||{},WD=I.demand_words;if(!WD)return;var A=(D.issue_time[k]||{})["요구 있음"],pv=A&&A.pv!=null?" · 요구한 댓글 "+(A.pv*100).toFixed(1)+"%":"";
-   vv.innerHTML="<div style='font-size:.72em;line-height:1.55;font-weight:400'>"+gEsc(WD.slice(0,6).map(function(x){return x[0]}).join(" · "))+"</div><div style='font-size:12px;color:#5d667e;line-height:1.4;margin-top:4px'>요구 문형이 든 댓글 "+I.demand_n+"개"+pv+". 낱말 = 그 절에서 이 이슈가 다른 이슈보다 두드러지게 많이 쓴 것 (로그 승산비, 최소 5 댓글). 분류 없음.</div>"}},
+   vv.innerHTML="<div style='font-size:.72em;line-height:1.55;font-weight:400'>"+(WD.length?gEsc(WD.slice(0,6).map(function(x){return x[0]}).join(" · ")):"목적어 있는 요구가 적어 낱말 구름 없음")+"</div><div style='font-size:12px;color:#5d667e;line-height:1.4;margin-top:4px'>요구 문형이 든 댓글 "+I.demand_n+"개"+pv+". "+(I.demand_obj?"낱말 = 요구 문형 바로 앞 (설명하는 절 뒤) 의 목적어 (을/를 앞 명사) 중 이 이슈가 다른 이슈보다 두드러지게 많이 쓴 것 (로그 승산비, 최소 5 댓글). 목적어 있는 요구 "+(I.demand_obj.share*100).toFixed(0)+"% 만 담김 (사과하라 · 물러나라 같은 목적어 없는 요구는 빠짐).":"낱말 = 그 절에서 이 이슈가 다른 이슈보다 두드러지게 많이 쓴 것 (로그 승산비, 최소 5 댓글). 분류 없음.")+"</div>"}},
  "#ecloud":{svg:function(k,t0,t1,col){return (D.cmap||{})[k]&&D.cmap[k].ee?tfSvg(k,"e"):cloudSvg((D.issues[k]||{}).emo_words,"정서 낱말 없음","감정 댓글")},
   val:function(k,vv){var I=D.issues[k]||{},E2=I.emo_llm;if(!E2)return;var C={"-2":"#a8321f","-1":"#d8806b","0":"#cfcbbe","1":"#7aa6d6","2":"#2f6aa8"},NM={"-2":"강한 부정","-1":"부정","0":"중립 · 혼합","1":"긍정","2":"강한 긍정"},bar="";
    ["-2","-1","0","1","2"].forEach(function(q){var v=E2.dist[q]||0;bar+="<div title='"+NM[q]+" "+Math.round(v*100)+"%' style='background:"+C[q]+";width:"+(v*100)+"%;height:14px;display:inline-block'></div>"});
@@ -958,6 +961,17 @@ function topicFlow(k){var B=(D.issues[k]||{}).topic_blocks;if(!B||!B.length)retu
   if(lay[sel].rest>0)h+="<div style='color:#6b7490;font-size:12px;padding-top:3px'>그 밖 기사 1건짜리 주제 "+lay[sel].rest+"건</div>";
   dt.innerHTML=h}
  sv.onclick=function(e){var i=e.target&&e.target.getAttribute&&e.target.getAttribute("data-i");if(i!=null){sel=+i;draw()}};draw();return wrap}
+// D164 정서 히트맵 (시안, KOTE): 쾌-불쾌 4 (왼쪽 불쾌) × 각성 4 (위 높음). 칸 숫자 = 이슈 감정 몫 %, 칸 색 = 16 이슈 평균 대비 (빨강 더 짙음 · 파랑 더 옅음)
+function heatTile(h){if(!heatTile.m){var m=0;Object.keys(D.issues).forEach(function(q){var e=D.issues[q].emo_heat;if(e)e.c.forEach(function(v,j){m=Math.max(m,Math.abs(v-e.b[j]))})});heatTile.m=m||.01}
+ var M=heatTile.m,W=246,L=32,T=4,cw=53,ch=34,o="",col=function(d){var f=Math.min(1,Math.abs(d)/M),a=d>0?[192,77,57]:[60,110,170];return "rgb("+a.map(function(c){return Math.round(255+(c-255)*f)}).join(",")+")"};
+ for(var a=0;a<4;a++)for(var v=0;v<4;v++){var j=(3-a)*4+v,x=L+v*cw,y=T+a*ch,d=h.c[j]-h.b[j],dk=Math.abs(d)/M>.6,tc=dk?"#fff":"#14213d";
+  o+="<rect x='"+x+"' y='"+y+"' width='"+(cw-2)+"' height='"+(ch-2)+"' rx='3' fill='"+col(d)+"'><title>"+gEsc(h.lab[j].join(" · ")||"-")+": 몫 "+(100*h.c[j]).toFixed(1)+"% · 평균 대비 "+(d>0?"+":"")+(100*d).toFixed(1)+"%p</title></rect>";
+  o+="<circle cx='"+(x+6)+"' cy='"+(y+6)+"' r='4' fill='"+emoCell(j)+"' stroke='#fff' stroke-width='1'/>";
+  o+="<text x='"+(x+cw/2-1)+"' y='"+(y+14)+"' text-anchor='middle' font-size='12' font-weight='800' fill='"+tc+"'>"+(100*h.c[j]).toFixed(0)+"%</text>";
+  o+="<text x='"+(x+cw/2-1)+"' y='"+(y+26)+"' text-anchor='middle' font-size='8.5' fill='"+tc+"'>"+gEsc(h.lab[j][0]||"")+"</text>"}
+ o+="<text x='"+(L-4)+"' y='"+(T+12)+"' text-anchor='end' font-size='9' fill='#6b7490'>각성↑</text><text x='"+(L-4)+"' y='"+(T+4*ch-4)+"' text-anchor='end' font-size='9' fill='#6b7490'>↓</text>";
+ o+="<text x='"+L+"' y='"+(T+4*ch+11)+"' font-size='9' fill='#6b7490'>← 불쾌</text><text x='"+(L+4*cw-2)+"' y='"+(T+4*ch+11)+"' text-anchor='end' font-size='9' fill='#6b7490'>쾌 →</text>";
+ return "<svg viewBox='0 0 "+W+" "+(T+4*ch+14)+"' style='width:100%;max-width:300px;display:block'>"+o+"</svg><div style='font-size:11px;color:#6b7490;line-height:1.3;white-space:normal'>% = 감정 몫 · 칸 바탕 = 16 이슈 평균보다 짙음(빨강)/옅음(파랑) · 칸 왼쪽 위 점 = 지도 점 색 · "+(h.src==="llm"?"LLM 감정 낱말, 감정 댓글 "+h.n+"개"+(h.sig?"":" · 표본이 작아 무작위와 확실히 갈리진 않음"):"KOTE 분류기")+" · 시안 (D164)</div>"}
 function tileData(k){var I=D.issues[k],IT=D.issue_time[k]||{},L=lifeNums(k),col=COL(k);
  var pv=function(o,lab){var x=(D.issue_time[o]||{})[lab];return x?x.pv:null},
   emo=EMK.map(function(x){return [x,pv(k,"정서 "+EMN[x]),(IT["정서 "+EMN[x]]||{}).slope]}).filter(function(z){return z[1]!=null}).sort(function(a,b){return b[1]-a[1]}),
@@ -970,15 +984,15 @@ function tileData(k){var I=D.issues[k],IT=D.issue_time[k]||{},L=lifeNums(k),col=
    "<div style='white-space:nowrap'><span style='font-size:13px;font-weight:600;color:#5d667e'>정점까지 </span><span style='font-size:26px;font-weight:800;letter-spacing:-.02em'>+"+L.toPeak+"</span><span style='font-size:13px;font-weight:600;color:#5d667e'>일</span></div><div style='white-space:nowrap'><span style='font-size:13px;font-weight:600;color:#5d667e'>반감까지 </span>"+(L.half==null?"<span style='font-size:20px;font-weight:800'>안 식음</span>":"<span style='font-size:26px;font-weight:800;letter-spacing:-.02em'>"+L.half+"</span><span style='font-size:13px;font-weight:600;color:#5d667e'>일</span>")+"</div>"],
   ["갈등","g-갈등","","","",seeGlyph(k),IT["갈등 갈림"]&&arrowEl(IT["갈등 갈림"].slope,"%p",""),(function(){var w2=H("div",""),a=rankStrip(k,function(o){return pv(o,"갈등 갈림")},"갈림"),b2=rankStrip(k,splitVal,"편 가름");if(a)w2.appendChild(a);if(b2)w2.appendChild(b2);return w2})(),
    "<div style='white-space:nowrap'><span style='font-size:13px;font-weight:600;color:#5d667e'>댓글 안 갈림 </span><span style='font-size:26px;font-weight:800;letter-spacing:-.02em'>"+(cg==null?"-":pc0(cg))+"</span><span style='font-size:13px;font-weight:600;color:#5d667e'>%</span></div><div style='white-space:nowrap'><span style='font-size:13px;font-weight:600;color:#5d667e'>댓글 사이 편 가름 </span><span style='font-size:26px;font-weight:800;letter-spacing:-.02em'>"+(function(){var x=splitVal(k);return x==null?"-":pc0(x)})()+"</span><span style='font-size:13px;font-weight:600;color:#5d667e'>%</span></div>"],
-  (function(){var W=I.emo_words,E2=I.emo_llm;if(W&&W.length&&E2)return ["정서","g-정서","","","",null,null,null,cardWords((I.emo_top||[]).map(function(x){return [x[0],x[1]/E2.ne]}).length?(I.emo_top).map(function(x){return [x[0],x[1]/E2.ne]}):W.map(function(x){return [x[0],x[2]/E2.ne]}),"#b0433b")+"</div><div style='font-size:12px;color:#6b7490;line-height:1.35;white-space:normal'>감정 댓글 중 그 낱말 비율 · 부정 "+pc0(E2.neg)+"% · 긍정 "+pc0(E2.pos)+"% · 평균 "+(E2.mean>0?"+":"")+E2.mean.toFixed(1)+"</div>"];
+  (function(){if(I.emo_heat&&HEAT)return ["정서","g-정서","","","",null,null,null,heatTile(I.emo_heat)];var W=I.emo_words,E2=I.emo_llm;if(W&&W.length&&E2)return ["정서","g-정서","","","",null,null,null,cardWords((I.emo_top||[]).map(function(x){return [x[0],x[1]/E2.ne]}).length?(I.emo_top).map(function(x){return [x[0],x[1]/E2.ne]}):W.map(function(x){return [x[0],x[2]/E2.ne]}),"#b0433b")+"</div><div style='font-size:12px;color:#6b7490;line-height:1.35;white-space:normal'>감정 댓글 중 그 낱말 비율 · 부정 "+pc0(E2.neg)+"% · 긍정 "+pc0(E2.pos)+"% · 평균 "+(E2.mean>0?"+":"")+E2.mean.toFixed(1)+"</div>"];
    var L=emoList(k);if(!L||!L.list.length)return ["정서","g-정서","-","","",null,null,null];
    var big="<span style='font-size:30px;font-weight:800;letter-spacing:-.02em;color:"+L.list[0].col+"'>"+pc0(L.list[0].share)+"%</span> <span style='font-size:13px;font-weight:700;color:"+L.list[0].col+"'>"+gEsc(L.list[0].name)+"</span>"+L.list.slice(1).map(function(g){return "<div style='font-size:13px;font-weight:700;line-height:1.35;color:"+g.col+"'>"+gEsc(g.name)+" "+pc0(g.share)+"%</div>"}).join("")+(L.rest>=.005?"<div style='font-size:12px;color:#6b7490;line-height:1.35'>그 밖 "+pc0(L.rest)+"%</div>":"");
    return ["정서","g-정서","","","",waffle(L.list.map(function(g){return [g.share,g.col,g.name+" "+pc0(g.share)+"%"]}).concat([[Math.max(0,L.rest),"#e6e9f0","그 밖"]])),null,null,big]})(),
-  (function(){var W=I.demand_words;if(W&&W.length){var A=(D.issue_time[k]||{})["요구 있음"];return ["요구","g-요구","","","",null,null,null,(I.demand_uni&&I.demand_com?"<div style='font-size:12px;font-weight:700;color:#5d667e'>이 이슈만의 요구</div>"+cardWords(I.demand_uni,"#2f6f9f")+"<div style='font-size:12px;font-weight:700;color:#5d667e;margin-top:6px'>여러 이슈에 공통인 요구</div>"+cardWords(I.demand_com,"#7a97b3"):cardWords(W.map(function(x){return [x[0],x[2]/I.demand_n]}),"#2f6f9f"))+"</div><div style='font-size:12px;color:#6b7490;line-height:1.35;white-space:normal'>요구 댓글 중 그 낱말이 든 비율 ·요구한 댓글 "+(A&&A.pv!=null?pc0(A.pv,1)+"%":"-")+"</div>"+(I.demand_sim&&I.demand_sim.length?"<div style='font-size:12px;color:#5d667e;line-height:1.4;white-space:normal;margin-top:6px'><b>요구가 비슷한 이슈</b>"+I.demand_sim.map(function(x){return "<div>"+gEsc(x[0])+" <span style='color:#8a92a8'>(거리 "+x[1].toFixed(2)+")</span></div>"}).join("")+"</div>":"")]}
+  (function(){var W=I.demand_words;if(I.demand_obj&&I.demand_obj.none)return ["요구","g-요구","","","",null,null,null,"<div style='font-size:13px;color:#5d667e;line-height:1.45;white-space:normal'>목적어 있는 요구가 적어 낱말 구름 없음 <span style='color:#8a92a8'>(목적어 있는 요구 "+I.demand_obj.n+"개 · "+pc0(I.demand_obj.share)+"%)</span></div>"];if(W&&W.length){var A=(D.issue_time[k]||{})["요구 있음"];return ["요구","g-요구","","","",null,null,null,(I.demand_uni&&I.demand_com?"<div style='font-size:12px;font-weight:700;color:#5d667e'>이 이슈만의 요구</div>"+cardWords(I.demand_uni,"#2f6f9f")+"<div style='font-size:12px;font-weight:700;color:#5d667e;margin-top:6px'>여러 이슈에 공통인 요구</div>"+cardWords(I.demand_com,"#7a97b3"):cardWords(W.map(function(x){return [x[0],x[2]/I.demand_n]}),"#2f6f9f"))+"</div><div style='font-size:12px;color:#6b7490;line-height:1.35;white-space:normal'>요구 댓글 중 그 낱말이 든 비율 ·요구한 댓글 "+(A&&A.pv!=null?pc0(A.pv,1)+"%":"-")+(I.demand_obj?" · 목적어 있는 요구 "+pc0(I.demand_obj.share)+"% 만 담김":"")+"</div>"+(I.demand_sim&&I.demand_sim.length?"<div style='font-size:12px;color:#5d667e;line-height:1.4;white-space:normal;margin-top:6px'><b>요구가 비슷한 이슈</b>"+I.demand_sim.map(function(x){return "<div>"+gEsc(x[0])+" <span style='color:#8a92a8'>(거리 "+x[1].toFixed(2)+")</span></div>"}).join("")+"</div>":"")]}
   var L=demList(k);if(!L||!L.list.length)return ["요구","g-요구","-","","",null,null,null];
    var big="<span style='font-size:30px;font-weight:800;letter-spacing:-.02em;color:"+L.list[0].col+"'>"+pc0(L.list[0].share)+"%</span> <span style='font-size:13px;font-weight:700;color:"+L.list[0].col+"'>"+gEsc(L.list[0].name)+"</span>"+L.list.slice(1).map(function(g){return "<div style='font-size:13px;font-weight:700;line-height:1.35;color:"+g.col+"'>"+gEsc(g.name)+" "+pc0(g.share)+"%</div>"}).join("")+(L.rest>=.005?"<div style='font-size:12px;color:#6b7490;line-height:1.35'>그 밖 "+pc0(L.rest)+"%</div>":"")+"<div style='font-size:12px;color:#6b7490;line-height:1.35'>요구한 댓글 "+pc0(pv(k,"요구 있음"),1)+"%</div>";
    return ["요구","g-요구","","","",waffle(L.list.map(function(g){return [g.share,g.col,g.name+" "+pc0(g.share)+"%"]}).concat([[Math.max(0,L.rest),"#e6e9f0","그 밖"]])),null,null,big]})(),
-  ["다양성","g-다양성",I.vals["다양성"]==null?"-":I.vals["다양성"].toFixed(3),"댓글 쌍거리 (다른 기사 쌍)","주제 수 "+f1(I.vals["파급력 주제 수"])+"개 (옛 대표, 보조)",null,null,rankStrip(k,function(o){return D.issues[o].vals["다양성"]})],
+  ["다양성","g-다양성",I.vals["다양성"]==null?"-":I.vals["다양성"].toFixed(1)+"개","실효 갈래 수",I.vals["다양성"]==null?"댓글 1000개 미만이라 값 없음":"똑같이 큰 이야기 갈래가 이만큼 있는 것과 같음 (갈래 몫 제곱합의 역수, 1000개 × 20회 평균"+(I.div_sd==null?"":", 회마다 ± "+Math.round(I.div_sd))+"). 잔가지 포함 전체 갈래 "+(I.div_all==null?"-":Math.round(I.div_all))+"개 · 보조 쌍거리 "+(I.vals["다양성 쌍거리"]==null?"-":I.vals["다양성 쌍거리"].toFixed(3)),null,null,rankStrip(k,function(o){return D.issues[o].vals["다양성"]})],
   (function(){var v=I.vals["화제 이동"],p=I.drift_p,e=I.drift_excess;if(e==null)return ["화제 이동","g-화제 이동","-","","값 없음",null,null,null];
    return ["화제 이동","g-화제 이동",v==null?"이동 없음":"+"+(e*100).toFixed(1),v==null?"":"초과 이동 (×100)","댓글 의미 중심이 시간 따라 옮겨 간 정도 · p "+(p==null?"-":p.toFixed(3)),null,(function(){var d=I.drift_dir;if(v==null||!d)return null;var e=H("div","");e.style.cssText="font-size:12px;line-height:1.35;color:#4d556b;white-space:normal;margin-top:2px";e.title="가장 크게 이동한 구간 "+(d.start||"")+" ~ "+(d.end||"")+" · 낱말은 서술일 뿐 검정 아님";e.innerHTML="<span style='color:#6b7490'>출발</span> "+gEsc(d.fr.join(" · "))+"<br><span style='color:#6b7490'>도착</span> "+gEsc(d.to.join(" · "));return e})(),v==null?null:rankStrip(k,function(o){return D.issues[o].vals["화제 이동"]})]})()];return T}
 function tileCell(x,i,onclick){var c=H("div","");c.className="tile";c.style.cssText="cursor:pointer;min-width:0";
@@ -1068,21 +1082,23 @@ function vMap(m){
 /* ⑤ 이슈 지도 (12/08 밤 시험, D 번호 없음 · 승인 전). ④ 의 지형 · 점 함수를 재사용하고, 구획 대신 '지점 근처 요구 낱말' + '먼저 볼 곳' 표시를 쓴다.
    규칙 (handoff_1208_codebook 21절): 먼저 볼 곳 = 창 안 갈등 · 반응 둘 다 상위인 칸 (둘 중 낮은 순위) 3 곳 / 요구 구름 = 지점에서 창 안 요구 댓글 60 건이 모일 때까지 넓힘 (반경 상한), 5 회 이상 낱말만 /
    창 안 댓글 200 미만이면 다양성 · 화제 이동은 이슈 전체 값을 회색으로 고정 (화제 이동은 p<.05 이슈만, 앞뒤 절반 각 100 이상일 때 창 안 값) */
-var UNI={on:{"갈등":1,"반응":1,"다양성":0,"화제 이동":0,"요구":1,"정서":0},rg:null,k:null},UMIN={win:200,half:100,dem:60,cnt:3,emo:15,ecnt:1};(function(){var qo=new URLSearchParams(location.search).get("on");if(qo)Object.keys(UNI.on).forEach(function(n){UNI.on[n]=qo.split(",").indexOf(n)>=0?1:0})})(); // 주소로 켠 칸 지정 (확인용, 예: &on=정서,요구)
+var HEAT=new URLSearchParams(location.search).get("heat")!=="0"; // D164 시안: ?heat=0 이면 옛 정서 칸 (LLM 낱말)
+var UNI={on:{"갈등":1,"반응":1,"다양성":0,"화제 이동":0,"요구":1,"정서":0},rg:null,k:null},UMIN={win:200,half:100,dem:60,obj:15,cnt:3,emo:15,ecnt:1};(function(){var qo=new URLSearchParams(location.search).get("on");if(qo)Object.keys(UNI.on).forEach(function(n){UNI.on[n]=qo.split(",").indexOf(n)>=0?1:0})})(); // 주소로 켠 칸 지정 (확인용, 예: &on=정서,요구)
 
 function uniCent(d,idx){var sx=0,sy=0;idx.forEach(function(i){sx+=d.x[i];sy+=d.y[i]});return [sx/idx.length,sy/idx.length]}
 function uniSpread(d,idx,c){var s=0;idx.forEach(function(i){s+=Math.hypot(d.x[i]-c[0],d.y[i]-c[1])});return s/idx.length}
 function uniHalves(d,idx){var a=idx.slice().sort(function(p,q){return d.t[p]-d.t[q]}),h=a.length>>1;return [a.slice(0,h),a.slice(h)]}
-function uniCloud(d,inw,rg,mn){mn=mn||UMIN.dem; // 끌어 지정한 영역 안 · 시간 창 안 요구 댓글의 낱말 (5 회 이상), 비교 = 이슈 전체 요구 댓글 중 그 밖
- var nw=d.dv.length,all=[],i;for(i=0;i<d.n;i++)if(d.dp[i+1]>d.dp[i])all.push(i);
- if(all.length<UMIN.dem)return {err:"이슈 전체 요구 댓글이 "+all.length+"건이라 낱말 구름을 만들지 않는다 ("+UMIN.dem+"건 미만)"};
+function uniCloud(d,inw,rg,mn){var OB=!!d.op,dv=OB?d.ov:d.dv,dp=OB?d.op:d.dp,dt=OB?d.ot:d.dt,M0=OB?UMIN.obj:UMIN.dem,NM=OB?"목적어 있는 요구 댓글":"요구 댓글";mn=OB?UMIN.obj:(mn||UMIN.dem); // 끌어 지정한 영역 안 · 시간 창 안 요구 댓글의 낱말. D165 (12/19): 지도 점마다 요구 목적어 (op · ot · ov) 가 있으면 그것 (낱말 = 요구 대상), 없으면 옛 요구 낱말
+ var nw=dv.length,all=[],i;for(i=0;i<d.n;i++)if(dp[i+1]>dp[i])all.push(i);
+ if(all.length<M0)return {err:"이슈 전체 "+NM+"이 "+all.length+"건이라 낱말 구름을 만들지 않는다 ("+M0+"건 미만)"};
  var loc={},nl=0;all.forEach(function(i){if(inw[i]&&d.x[i]>=rg.x0&&d.x[i]<=rg.x1&&d.y[i]>=rg.y0&&d.y[i]<=rg.y1){loc[i]=1;nl++}});
- if(nl<mn)return {err:"고른 영역 안 · 시간 창 안 요구 댓글이 "+nl+"건뿐이라 구름 없음 ("+UMIN.dem+"건 필요). 영역을 넓히거나 시간 창을 넓혀 보세요",n:nl};
+ if(nl<mn)return {err:"고른 영역 안 · 시간 창 안 "+NM+"이 "+nl+"건뿐이라 구름 없음 ("+mn+"건 필요). 영역을 넓히거나 시간 창을 넓혀 보세요",n:nl,ob:OB};
  var cl=new Int32Array(nw),ct=new Int32Array(nw),mark=new Int32Array(nw).fill(-1);
- all.forEach(function(i){var isL=loc[i]?1:0;for(var k=d.dp[i];k<d.dp[i+1];k++){var q=d.dt[k];if(mark[q]===i)continue;mark[q]=i;if(isL)cl[q]++;else ct[q]++}});
+ all.forEach(function(i){var isL=loc[i]?1:0;for(var k=dp[i];k<dp[i+1];k++){var q=dt[k];if(mark[q]===i)continue;mark[q]=i;if(isL)cl[q]++;else ct[q]++}});
  var nr=all.length-nl,o=[];
- for(var w=0;w<nw;w++){if(cl[w]<UMIN.cnt)continue;o.push([d.dv[w],cl[w]/nl,cl[w],ct[w]])}
- o.sort(function(a,b){return b[1]-a[1]});return {words:o.slice(0,40),n:nl,nr:nr}}
+ for(var w=0;w<nw;w++){if(cl[w]<UMIN.cnt)continue;o.push([dv[w],cl[w]/nl,cl[w],ct[w]])}
+ o.sort(function(a,b){return b[1]-a[1]});return {words:o.slice(0,40),n:nl,nr:nr,ob:OB}}
+function q2u(d,idx){var c={},N=0;idx.forEach(function(i){var g=d.dg[i];if(g<0)return;c[g]=(c[g]||0)+1;N++});if(N<2)return null;var s2=0;for(var g in c)s2+=c[g]*(c[g]-1);return s2>0?N*(N-1)/s2:null} // D166 시간선: 실효 갈래 수 (역심슨, 불편 추정 Σn(n-1)/N(N-1)), 덮지 않은 점 (-1) 제외
 function uniSer(d,sp){ // 지도 점에서 나온 시간 줄: 6시간 이상 칸마다 (점 30개 미만 칸은 비움). 갈등 · 반응은 지형과 같은 식
  var span=sp[1]-sp[0]+1,bin=Math.max(360,Math.ceil(span/60/360)*360),nb=Math.ceil(span/bin),B=[],i,b;for(b=0;b<nb;b++)B.push({n:0,rx:0,sh:0,nl:0,nd:0,dm:0,sx:0,sy:0,id:[]});
  for(i=0;i<d.n;i++){b=Math.min(nb-1,Math.floor((d.t[i]-sp[0])/bin));var q=B[b];q.n++;q.rx+=1+d.lk[i]+d.dl[i];q.sh+=d.sh[i];q.nl+=d.nl[i];q.nd+=d.nd[i];if(d.dp[i+1]>d.dp[i])q.dm++;q.sx+=d.x[i];q.sy+=d.y[i];q.id.push(i)}
@@ -1090,14 +1106,14 @@ function uniSer(d,sp){ // 지도 점에서 나온 시간 줄: 6시간 이상 칸
  var cf=function(q){var s2=q.nl+q.nd;return s2>0?2*Math.min(q.nl,q.nd)/s2:null},spread=function(q,c){return q.id.length?uniSpread(d,q.id,c):null};
  var R=[{id:"n",nm:"댓글 수",sub:"표본 댓글이 시간 따라 얼마나 달렸나 (이슈 생애)",f:function(q){return q.n},base:null,fm:function(v){return Math.round(v)}},
   {id:"h",nm:"반응 크기",sub:"그 시기에 쓴 댓글과 그 댓글이 받은 공감 · 비공감을 합친 독자 행동 수",f:function(q){return q.rx},base:null,fm:function(v){return Math.round(v)}},
-  {id:"c",nm:"갈등",sub:"그 시기 점들 근처에서 공감 합과 비공감 합이 비슷한 정도 (지도 지형과 같은 식, 0~1)",f:cf,base:cf(tot),fm:function(v){return v.toFixed(2)}},
-  {id:"s",nm:"다양성 (지도 위 퍼짐)",sub:"그 시기 댓글이 지도 위에서 자기 무게중심에서 평균 얼마나 떨어져 있나 (크면 넓게 흩어짐)",f:function(q){return spread(q,[q.sx/q.n,q.sy/q.n])},base:uniSpread(d,allI,all),fm:function(v){return Math.round(v)}},
+  {id:"c",nm:"갈등",sub:"그 시기 점들 근처의 공감 합과 비공감 합이 반반인 정도 (지도 지형과 같은 식, 0~1, 1 = 반반)",f:cf,base:cf(tot),fm:function(v){return v.toFixed(2)}},
+  d.dg?{id:"s",nm:"다양성 (실효 갈래 수)",sub:"그 시기 댓글이 똑같이 큰 이야기 갈래 몇 개에 고르게 나뉜 셈인가 (D166, 갈래 = 지도 위 원, 칸마다 1 ÷ 같은 갈래 짝 확률, 댓글 수 차이에 덜 흔들리는 셈법)",f:function(q){return q2u(d,q.id)},base:q2u(d,allI),fm:function(v){return v.toFixed(1)}}:{id:"s",nm:"다양성 (지도 위 퍼짐)",sub:"그 시기 댓글이 지도 위에서 자기 무게중심에서 평균 얼마나 떨어져 있나 (크면 넓게 흩어짐)",f:function(q){return spread(q,[q.sx/q.n,q.sy/q.n])},base:uniSpread(d,allI,all),fm:function(v){return Math.round(v)}},
   {id:"m",nm:"화제 이동 (중심 거리)",sub:"그 시기 무게중심이 이슈 전체 무게중심에서 떨어진 거리 (지도 단위). 오르내림 = 화제 중심이 옮겨 다님",f:function(q){return Math.hypot(q.sx/q.n-all[0],q.sy/q.n-all[1])},base:0,fm:function(v){return Math.round(v)}},
   {id:"d",nm:"요구 몫",sub:"그 시기 댓글 중 요구 문형이 든 몫",f:function(q){return q.dm/q.n},base:tot.dm/d.n,fm:function(v){return Math.round(v*100)+"%"}}];
  R.forEach(function(r){r.v=B.map(function(q){return q.n>=(r.id==="n"?1:30)?r.f(q):null})});return {R:R,bin:bin,nb:nb,B:B}}
 function uniSeries(d,sp,only){var S=uniSer(d,sp);if(only)S.R=S.R.filter(function(r){return only.indexOf(r.id)>=0});var W=1000,L=46,Rr=8,Hh=84,rows=[],box=H("div",""),o0=ts(d.o),k=UNI.k,I=D.issues[k]||{};
- var tm=function(m){return o0+m*6e4},T0=tm(sp[0]),T1=tm(sp[1]+1),tip=tipEl(),UNIT={n:"댓글 수 (칸마다)",h:"독자 행동 수 (칸마다)",c:"갈등 0~1",s:"지도 위 퍼짐",m:"중심 거리",d:"요구 몰"};
- var GRP={n:"이슈 생애",h:"반응 크기",c:"갈등",s:"다양성",m:"화제 이동",d:"요구"},DEF={n:"표본 댓글이 시간 따라 얼마나 달렸나",h:"그 시기에 쓴 댓글과 그 댓글이 받은 공감 · 비공감을 합친 독자 행동 수",c:"그 시기 점들 근처에서 공감 합과 비공감 합이 비슷한 정도 (0~1)",s:"그 시기 댓글이 지도 위에서 자기 무게중심에서 평균 얼마나 떨어져 있나 (크면 넓게 흩어짐)",m:"그 시기 무게중심이 이슈 전체 무게중심에서 떨어진 거리 (지도 단위)",d:"그 시기 댓글 중 요구 문형이 든 몫"},CAL={n:"6~12시간 칸마다 점 개수",h:"칸마다 (댓글 1 + 공감 + 비공감) 합",c:"칸마다 2·min(이웃 공감 합, 이웃 비공감 합) ÷ 합 (지형의 갈등과 같은 식)",s:"칸마다 점들의 지도 위 평균 거리",m:"칸 무게중심과 이슈 전체 무게중심의 거리",d:"칸마다 요구 문형 댓글 ÷ 점 개수"};
+ var tm=function(m){return o0+m*6e4},T0=tm(sp[0]),T1=tm(sp[1]+1),tip=tipEl(),UNIT={n:"댓글 수 (칸마다)",h:"독자 행동 수 (칸마다)",c:"갈등 0~1",s:d.dg?"실효 갈래 수":"지도 위 퍼짐",m:"중심 거리",d:"요구 몰"};
+ var GRP={n:"이슈 생애",h:"반응 크기",c:"갈등",s:"다양성",m:"화제 이동",d:"요구"},DEF={n:"표본 댓글이 시간 따라 얼마나 달렸나",h:"그 시기에 쓴 댓글과 그 댓글이 받은 공감 · 비공감을 합친 독자 행동 수",c:"그 시기 점들 근처의 공감 합과 비공감 합이 반반인 정도 (0~1, 1 = 반반)",s:"그 시기 댓글이 지도 위에서 자기 무게중심에서 평균 얼마나 떨어져 있나 (크면 넓게 흩어짐)",m:"그 시기 무게중심이 이슈 전체 무게중심에서 떨어진 거리 (지도 단위)",d:"그 시기 댓글 중 요구 문형이 든 몫"},CAL={n:"6~12시간 칸마다 점 개수",h:"칸마다 (댓글 1 + 공감 + 비공감) 합",c:"칸마다 2·min(이웃 공감 합, 이웃 비공감 합) ÷ 합 (지형의 갈등과 같은 식)",s:"칸마다 점들의 지도 위 평균 거리",m:"칸 무게중심과 이슈 전체 무게중심의 거리",d:"칸마다 요구 문형 댓글 ÷ 점 개수"};
  var rk=function(g){var q=BIDX.filter(function(z){return z[0]===g})[0];if(!q)return null;var o=mVals([q[1][0][0],q[1][0][1]],keys()),f=o.filter(function(z){return z.k===k})[0];return f?"이슈 "+o.length+"개 중 "+f.r+"위":null},RK={c:rk("갈등"),d:rk("요구")};
  var last=null;
  S.R.forEach(function(r,ri){var g=GRP[r.id];
@@ -1161,7 +1177,7 @@ function uniCombo(d,sp){
   var qt=H("div","","…");qt.style.cssText="color:#4d556b;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden";qt.title="그 칸에서 "+(q.key==="h"?"가장 큰 반응을 받은":"공감 · 비공감이 가장 갈린")+" 댓글";c.appendChild(qt);
   c.appendChild(H("div","","공감 "+d.lk[best]+" · 비공감 "+d.dl[best])).style.cssText="color:#6b7490;font-size:11.5px";pq.appendChild(c);uniTxt(k,best,qt)});
  pq.style.cssText="position:relative;margin:0 0 8px;height:"+(nl*92+14)+"px";box.appendChild(pq);box.rows=rows;return box}
-// 다양성 · 화제 이동: 칸마다 원 하나. 원 크기 = 지도 위 퍼짐, 높이 = 이슈 전체 중심에서 떨어진 정도 (화제 이동). 아래: 처음 → 극대 → 마지막 칸의 낱말 예시
+// 다양성 · 화제 이동: 칸마다 원 하나. 다양성 = 실효 갈래 수 (D166, d.dg 있을 때, 없으면 지도 위 퍼짐), 높이 = 이슈 전체 중심에서 떨어진 정도 (화제 이동). 아래: 처음 → 극대 → 마지막 칸의 낱말 예시
 function uniKw(B,sel){ // 기사 제목 낱말 (조사 거칠게 뗌). 점수 = 그 칸 안 비중 × 칸 사이 드문 정도 (여러 칸에 다 나오는 말은 낮음)
  var SJ="은는이가을를의에도로와과",SF=["에서","으로","까지","부터","에게","이라","라는","으로"],cnt=function(b){var m={};(b.cl||[]).forEach(function(c){var seen={};String(c.ti||"").split(/[^0-9A-Za-z가-힣]+/).forEach(function(t){if(t.length>=4&&SF.indexOf(t.slice(-2))>=0)t=t.slice(0,-2);else if(t.length>=3&&SJ.indexOf(t.slice(-1))>=0)t=t.slice(0,-1);if(t.length<2||/^[0-9A-Za-z]+$/.test(t)||/(다|는데|지만|하며|라며|면서|해야)$/.test(t)||seen[t])return;seen[t]=1;m[t]=(m[t]||0)+c.n})});return m},
   all=B.map(cnt),df={};all.forEach(function(m){Object.keys(m).forEach(function(t){df[t]=(df[t]||0)+1})});
@@ -1180,14 +1196,14 @@ function uniFlow(TB,PH){ // 낱말 흐름: 기사 칸을 시간순으로 늘어�
    s.appendChild(E("text",{x:px+tw+2,y:y,"text-anchor":"end","font-size":11.5,style:"fill:#6b7490"},Math.round(100*x[2])+"%"));
    if(c<nc-1&&x[0] in R[c+1]){var y2=86+R[c+1][x[0]]*27,xa=px+tw+8,xb=x0+cw+6;s.appendChild(E("path",{d:"M"+xa+","+(y-5)+" C"+(xa+16)+","+(y-5)+" "+(xb-16)+","+(y2-5)+" "+xb+","+(y2-5),fill:"none",stroke:"#8a63d2","stroke-width":2.2,opacity:.55}))}})});
  s.appendChild(E("text",{x:TL+4,y:h-8,"font-size":12,style:"fill:#6b7490"},"보라 낱말 = 앞 칸에서도 두드러졌던 말 (선으로 이어짐) · 주황 = 이 칸에서 새로 두드러진 말 · % = 그 칸 기사 제목 중 그 낱말이 든 비율"));return s}
-function uniDiv(d,sp,mode){var DR=mode==="drift";
+function uniDiv(d,sp,mode){var DR=mode==="drift",QG=!!d.dg;
  var S=uniSer(d,sp),rs=S.R.filter(function(r){return r.id==="s"})[0],rm=S.R.filter(function(r){return r.id==="m"})[0],o0=ts(d.o),tm=function(m){return o0+m*6e4},T0=tm(sp[0]),T1=tm(sp[1]+1),tip=tipEl(),box=H("div",""),k=UNI.k,I=D.issues[k]||{},TB=I.topic_blocks;
  var vs=rs.v.filter(function(v){return v!=null}),mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs),ms=rm.v.filter(function(v){return v!=null}),mM=Math.max.apply(null,ms.concat([1]));
  var h=250,o=rowSvg(h,T0,T1),s=o[0],X=o[1],TOP=66,BOT=h-44,bx=function(i){return X(tm(sp[0]+(i+.5)*S.bin))},R=function(v){return 7};
  s.appendChild(E("line",{x1:TL,x2:TW-TR,y1:BOT,y2:BOT,stroke:"#cfd5e6","stroke-dasharray":"4 4"}));
  [0,.5,1].forEach(function(z){var yy=BOT-(BOT-TOP)*z,v=DR?mM*z:mn+z*(mx-mn);if(z>0&&z<1)s.appendChild(E("line",{x1:TL,x2:TW-TR,y1:yy,y2:yy,stroke:"#e6e9f0"}));
   var tt=E("text",{x:TL-6,y:yy+4,"text-anchor":"end","font-size":15,style:"fill:#2b3350;font-weight:600"});tt.textContent=Math.round(v);s.appendChild(tt);
-  if(z===0||z===1){var tw=E("text",{x:TL-6,y:yy+17,"text-anchor":"end","font-size":13,style:"fill:#6b7490"});tw.textContent=DR?(z?"멀리":"전체 중심"):(z?"넓게":"좁게");s.appendChild(tw)}});
+  if(z===0||z===1){var tw=E("text",{x:TL-6,y:yy+17,"text-anchor":"end","font-size":13,style:"fill:#6b7490"});tw.textContent=DR?(z?"멀리":"전체 중심"):QG?(z?"갈래 많음":"갈래 적음"):(z?"넓게":"좁게");s.appendChild(tw)}});
  var pts=[];rs.v.forEach(function(v,i){if(v==null||rm.v[i]==null)return;pts.push([bx(i),BOT-(BOT-TOP)*(DR?Math.min(1,rm.v[i]/mM):(v-mn)/((mx-mn)||1)),R(v),v,rm.v[i],i])});
  var path=pts.map(function(p,j){return (j?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)}).join("");s.appendChild(E("path",{d:path,fill:"none",stroke:"#8a63d2","stroke-opacity":.35,"stroke-width":2,"stroke-dasharray":"3 4"}));
  var vi=DR?4:3,pk=pts.reduce(function(a,p){return !a||p[vi]>a[vi]?p:a},null);
@@ -1195,9 +1211,9 @@ function uniDiv(d,sp,mode){var DR=mode==="drift";
  var PH=null;if(DR&&pk&&TB&&TB.length>=3){var n=TB.length,pi=0,tp=tm(sp[0]+(pk[5]+.5)*S.bin),bd=1e99;TB.forEach(function(b,i){var dd=Math.abs((ts(b.a)+ts(b.b))/2-tp);if(i>0&&i<n-1&&dd<bd){bd=dd;pi=i}});if(pi===0)pi=Math.floor(n/2);PH=[[0,"처음"],[pi,"화제 이동 최대"],[n-1,"마지막"]]}
  if(PH)PH.forEach(function(q,j){var b=TB[q[0]],mid=(ts(b.a)+ts(b.b))/2,x=Math.max(TL+2,Math.min(TW-TR-2,X(mid)));s.appendChild(E("line",{x1:x,x2:x,y1:TOP-14,y2:BOT+8,stroke:"#6d44b8","stroke-width":1.5,"stroke-dasharray":"2 3",opacity:.6}));var tx=E("text",{x:x,y:TOP-18,"text-anchor":"middle","font-size":13,style:"fill:#6d44b8;font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:4px"});tx.textContent=["①","②","③"][j];s.appendChild(tx)});
  pts.forEach(function(p){var c=E("circle",{cx:p[0],cy:p[1],r:p[2],fill:"#8a63d2","fill-opacity":p===pk?.55:.28,stroke:"#8a63d2","stroke-width":p===pk?2.5:1.2});s.appendChild(c);
-  c.addEventListener("mousemove",function(e){tip.innerHTML="<b>"+dt(tm(sp[0]+p[5]*S.bin))+" 무렵</b><br>다양성 (퍼짐): <b>"+Math.round(p[3])+"</b><br>화제 이동 (중심 거리): <b>"+Math.round(p[4])+"</b><br><span style='opacity:.7'>점 "+S.B[p[5]].n+"개</span>";tip.style.display="block";tip.style.left=(e.clientX+16)+"px";tip.style.top=(e.clientY+14)+"px"});c.addEventListener("mouseleave",function(){tip.style.display="none"})});
- if(pk){var t=E("text",{x:Math.max(pk[0],TL+70),y:pk[1]-pk[2]-8,"text-anchor":"middle","font-size":14,style:"fill:#6d44b8;font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:4px"});t.textContent=DR?"▼ 가장 멀리 간 때":"▼ 가장 흩어진 때";s.appendChild(t)}
- s.appendChild(E("text",{x:TL+4,y:14,"font-size":12.5,style:"fill:#2b3350;font-weight:600"},DR?"세로축(y) ↑ 화제 중심이 이슈 전체 중심에서 떨어진 거리 (화제 이동, 지도 좌표 단위, 0 = 전체 중심)":"세로축(y) ↑ 그 시기 댓글이 지도 위 무게중심에서 평균 떨어진 거리 (다양성 · 퍼짐, 지도 좌표 단위) · 눈금 = 최솟값~최댓값 (0부터 아님)"));
+  c.addEventListener("mousemove",function(e){tip.innerHTML="<b>"+dt(tm(sp[0]+p[5]*S.bin))+" 무렵</b><br>"+(QG?"다양성 (실효 갈래 수): <b>"+p[3].toFixed(1)+"개":"다양성 (퍼짐): <b>"+Math.round(p[3]))+"</b><br>화제 이동 (중심 거리): <b>"+Math.round(p[4])+"</b><br><span style='opacity:.7'>점 "+S.B[p[5]].n+"개</span>";tip.style.display="block";tip.style.left=(e.clientX+16)+"px";tip.style.top=(e.clientY+14)+"px"});c.addEventListener("mouseleave",function(){tip.style.display="none"})});
+ if(pk){var t=E("text",{x:Math.max(pk[0],TL+70),y:pk[1]-pk[2]-8,"text-anchor":"middle","font-size":14,style:"fill:#6d44b8;font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:4px"});t.textContent=DR?"▼ 가장 멀리 간 때":QG?"▼ 갈래가 가장 많던 때":"▼ 가장 흩어진 때";s.appendChild(t)}
+ s.appendChild(E("text",{x:TL+4,y:14,"font-size":12.5,style:"fill:#2b3350;font-weight:600"},DR?"세로축(y) ↑ 화제 중심이 이슈 전체 중심에서 떨어진 거리 (화제 이동, 지도 좌표 단위, 0 = 전체 중심)":QG?"세로축(y) ↑ 그 시기 댓글의 실효 갈래 수 (다양성, 똑같이 큰 갈래 몇 개에 고르게 나뉜 셈인가) · 눈금 = 최솟값~최댓값 (0부터 아님)":"세로축(y) ↑ 그 시기 댓글이 지도 위 무게중심에서 평균 떨어진 거리 (다양성 · 퍼짐, 지도 좌표 단위) · 눈금 = 최솟값~최댓값 (0부터 아님)"));
  s.appendChild(E("text",{x:TL+4,y:30,"font-size":12.5,style:"fill:#6d44b8;font-weight:600"},DR?("점 위치는 칸마다 무게중심 · 퍼짐은 따로 봄"+(PH?" · ①②③ = 아래 낱말 흐름 칸의 시각":"")):"점 = 시간 칸 하나. 화제 이동과는 따로 본다 (옮겨 가면 오히려 한곳으로 몰리는 이슈가 많음)"));
  uniWin(s,X,T0,T1,h-16);box.appendChild(s);box.appendChild(uniAxis(T0,T1,"가로축(x) → 날짜 (월/일) · 점 30개 이상인 시간 칸만 · 사각형 = 지도에 보이는 시간 창 (끌어 옮김)"));
  // 예시: 처음 → 극대 → 마지막 (기사 주제 흐름 칸), 화제가 어떤 낱말로 옮겨 갔나
@@ -1239,16 +1255,30 @@ function uniDraw(){var d=UNI.d,sp=UNI.sp,k=UNI.k,I=D.issues[k]||{},par=UNI.oc.pa
  var cv=UNI.oc,dpr=window.devicePixelRatio||1,G=mapGeo(d,W);UNI.geo=G;cv.width=W*dpr;cv.height=G.H*dpr;cv.style.width=W+"px";cv.style.height=G.H+"px";var x=cv.getContext("2d");x.scale(dpr,dpr);mapPlace(UNI.tc,d,G);par.style.height=G.H+"px";par.style.width=W+"px";
  if(d.ee&&!d._pv){d._pv={};d.ee.i.forEach(function(q,j){d._pv[q]=d.ee.p[j]===null?0:d.ee.p[j]})}
  var p1=Math.log1p(d.p95[0]),p2=Math.log1p(d.p95[1]);
- w.sel.forEach(function(i){var n=d.lk[i]+d.dl[i],c;if(on["갈등"]){if(!n)c="rgba(150,148,140,.55)";else{var m=mixc(cl01(Math.log1p(d.lk[i])/p1),cl01(Math.log1p(d.dl[i])/p2),1);c="rgb("+m[0]+","+m[1]+","+m[2]+")"}}else c="rgba(110,108,100,.6)";if(on["정서"]&&d.pl)c=emoCol(d._pv&&d._pv[i]!==undefined?d._pv[i]:d.pl[i]/10);
+ w.sel.forEach(function(i){var n=d.lk[i]+d.dl[i],c;if(on["갈등"]){if(!n)c="rgba(150,148,140,.55)";else{var m=mixc(cl01(Math.log1p(d.lk[i])/p1),cl01(Math.log1p(d.dl[i])/p2),1);c="rgb("+m[0]+","+m[1]+","+m[2]+")"}}else c="rgba(110,108,100,.6)";if(on["정서"]&&d.ec)c=emoCell(d.ec[i]);else if(on["정서"]&&d.ee)c="rgba(150,148,140,.32)";
   x.globalAlpha=Math.min(1,w.w[i]);x.fillStyle=c;x.strokeStyle="rgba(255,255,255,.8)";x.lineWidth=.6;x.beginPath();x.arc(G.sx(d.x[i]),G.sy(d.y[i]),on["반응"]?1.7+.9*Math.log1p(n):2.2,0,6.3);x.fill();x.stroke()});x.globalAlpha=1;
  if(on["정서"]&&d.ee){
-  if(d.pl){var lx=W-236,ly=G.H-38,gr=x.createLinearGradient(lx,0,lx+180,0);[-2,-1,0,1,2].forEach(function(v,jj){gr.addColorStop(jj/4,emoCol(v))});x.fillStyle="rgba(255,255,255,.92)";x.fillRect(lx-8,ly-22,232,58);x.fillStyle=gr;x.fillRect(lx,ly,180,10);x.fillStyle="#2b3350";x.font="700 11px sans-serif";x.textAlign="left";x.fillText("강한 부정",lx,ly+24);x.textAlign="center";x.fillText("중립",lx+90,ly+24);x.textAlign="right";x.fillText("긍정",lx+180,ly+24);x.textAlign="left";x.fillText("점 색 = 극성 (LLM 판정 또는 모델 추정)",lx-4,ly-8)}}
+  if(d.ee.c){var inw_={};w.sel.forEach(function(i){inw_[i]=1});d.ee.i.forEach(function(q,jj){var cj=d.ee.c[jj];if(cj<0||!inw_[q])return;x.globalAlpha=1;x.fillStyle=emoCell(cj);x.strokeStyle=d.ec?"rgba(255,255,255,.8)":"#fff";x.lineWidth=d.ec?.6:1;x.beginPath();x.arc(G.sx(d.x[q]),G.sy(d.y[q]),d.ec?2.2:4.2,0,6.3);x.fill();x.stroke()});
+   var lx=56,ly=G.H-150,cs=24;x.fillStyle="rgba(255,255,255,.94)";x.fillRect(lx-46,ly-44,4*cs+96,4*cs+80);x.fillStyle="#2b3350";x.font="700 11px sans-serif";x.textAlign="left";x.fillText("점 색 = 정서 칸",lx-40,ly-28);x.font="10px sans-serif";x.fillStyle="#6b7490";x.fillText("(히트맵 칸과 같은 자리)",lx-40,ly-14);
+   for(var a_=0;a_<4;a_++)for(var v_=0;v_<4;v_++){var j_=(3-a_)*4+v_;x.fillStyle=emoCell(j_);x.fillRect(lx+v_*cs,ly+a_*cs,cs-3,cs-3)}
+   x.fillStyle="#fff";x.font="700 9px sans-serif";x.textAlign="center";x.fillText("분노",lx+(cs-3)/2,ly+(cs-3)/2+3);x.fillText("조롱",lx+cs+(cs-3)/2,ly+cs+(cs-3)/2+3);
+   x.fillStyle="#6b7490";x.font="9px sans-serif";x.textAlign="left";x.fillText("← 불쾌",lx,ly+4*cs+10);x.textAlign="right";x.fillText("쾌 →",lx+4*cs-3,ly+4*cs+10);x.textAlign="right";x.fillText("각성↑",lx-4,ly+10);x.textAlign="left";x.fillText(d.ec?"":"회색 = 판정 표본 밖",lx-40,ly+4*cs+24);x.textAlign="left"}
+  else if(d.pl){var lx=W-236,ly=G.H-38,gr=x.createLinearGradient(lx,0,lx+180,0);[-2,-1,0,1,2].forEach(function(v,jj){gr.addColorStop(jj/4,emoCol(v))});x.fillStyle="rgba(255,255,255,.92)";x.fillRect(lx-8,ly-22,232,58);x.fillStyle=gr;x.fillRect(lx,ly,180,10);x.fillStyle="#2b3350";x.font="700 11px sans-serif";x.textAlign="left";x.fillText("강한 부정",lx,ly+24);x.textAlign="center";x.fillText("중립",lx+90,ly+24);x.textAlign="right";x.fillText("긍정",lx+180,ly+24);x.textAlign="left";x.fillText("점 색 = 극성 (LLM 판정 또는 모델 추정)",lx-4,ly-8)}}
  var notes=[],P=function(c){return [G.sx(c[0]),G.sy(c[1])]};
  notes.push("<b>점</b> = 댓글 (최대 12,000개 표본)"+(on["갈등"]?" · 색: 파랑 = 공감 받음, 빨강 = 비공감 받음, 보라 = 둘 다, 회색 = 반응 없음 · 배경 주황 진할수록 갈등 큼":" · 갈등 꺼짐: 색 · 배경 없음")+(on["반응"]?" · 크기 = 받은 반응 수":" · 크기 모두 같음"));
- if(on["요구"])notes.push(UNI.rg?"<b>파란 점선 네모</b> = 요구 낱말을 센 영역 (지도를 끌어 지정 (폰은 길게 누른 채 끌기) · 한 번 누르면 지움). 옆 상자 = 그 영역 · 지금 시간 창 요구 댓글의 두드러진 낱말":"<b>요구 낱말 상자</b> = 구획 다섯 곳 둘레 (점선) 에서 알아서 계산, 시간 창을 따라 바뀜. 지도를 끌어 영역을 지정하면 그 영역만 계산");
+ if(on["요구"])notes.push(UNI.rg?"<b>파란 점선 네모</b> = 요구 낱말을 센 영역 (지도를 끌어 지정 (폰은 길게 누른 채 끌기) · 한 번 누르면 지움). 옆 상자 = 그 영역 · 지금 시간 창 요구 댓글이 요구하는 대상 (요구 문형 바로 앞 목적어, 목적어 있는 요구 댓글 "+UMIN.obj+"건 이상일 때)":"<b>요구 낱말 상자</b> = 구획 다섯 곳 둘레 (점선) 에서 알아서 계산, 시간 창을 따라 바뀜. 지도를 끌어 영역을 지정하면 그 영역만 계산");
  if(on["정서"])notes.push(d.ee?"<b>정서</b>: <b>모든 점</b>의 색 = 추정 극성 (진한 빨강 강한 부정 → 연한 베이지 중립 → 파랑 긍정). LLM 이 직접 읽은 댓글(이슈당 약 190건)은 읽은 극성 그대로 (감정 없음 = 중립색), 나머지 점은 판정 댓글 약 2,850건으로 학습한 간단한 모델 (임베딩 + 글자 n-gram → 로지스틱 · 릿지) 의 추정 (5-겹 교차검증 극성 상관 0.57, 감정 유무 AUC 0.86 · 중간 정도). 점에 마우스를 올리면 값이 뜬다. 옆 상자 = 영역 · 시간 창 안 감정 댓글의 두드러진 낱말 (나머지 감정 댓글과 견줌)":"정서: 이 이슈는 정서 판정 댓글이 지도에 없다");
  // 다양성: 창 안 댓글이 차지한 지도 칸 (격자) 을 칠하고, 점 수를 맞춘 점유율을 이슈 전체와 견줌
- if(on["다양성"]){var okd=nin>=UMIN.win,allI=d.t.map(function(_,i){return i}),ids=okd?inl:allI;
+ // D166: 군집 중심 (갈래) 마다 원 하나, 원 넓이 = 그 갈래에 든 창 안 댓글 수 (multiview_div_map.py 의 d.dc · d.dg)
+ if(on["다양성"]&&d.dc){var okd=nin>=UMIN.win,ids=okd?inl:d.t.map(function(_,i){return i}),K=d.dc.length,cA=new Array(K).fill(0),cW=new Array(K).fill(0),un=0;
+  d.dg.forEach(function(g){if(g>=0)cA[g]++});ids.forEach(function(i){var g=d.dg[i];if(g>=0)cW[g]++;else un++});
+  var mxA=Math.max.apply(null,cA)||1,sc=okd?Math.sqrt(d.dg.length/Math.max(ids.length,1)):1,act=cW.filter(function(v){return v>0}).length,q2f=function(L){var t=0,s2=0;L.forEach(function(v){t+=v});if(!t)return null;L.forEach(function(v){s2+=(v/t)*(v/t)});return 1/s2},qW=q2f(cW),qA=q2f(cA);
+  var ord=d.dc.map(function(_,c){return c}).sort(function(p_,q_){return cW[q_]-cW[p_]});
+  ord.forEach(function(c){var cp=P([d.x[d.dc[c]],d.y[d.dc[c]]]);if(!cW[c]){x.fillStyle="rgba(109,68,184,.35)";x.beginPath();x.arc(cp[0],cp[1],2.2,0,6.3);x.fill();return}
+   var r=4+34*Math.sqrt(cW[c]*sc/mxA);x.fillStyle=okd?"rgba(138,99,210,.16)":"rgba(150,148,140,.16)";x.strokeStyle=okd?"rgba(109,68,184,.85)":"rgba(107,116,144,.85)";x.lineWidth=1.6;x.beginPath();x.arc(cp[0],cp[1],r,0,6.3);x.fill();x.stroke()});
+  uniBadge(x,10,10,"다양성 (실효 갈래 수)",okd?"이 창 "+(qW==null?"-":qW.toFixed(1))+"개 · 이슈 전체 "+qA.toFixed(1)+"개":"이슈 전체 "+qA.toFixed(1)+"개",okd?"#6d44b8":"#aab0c4",okd?"원 = 갈래, 넓이 = 창 안 댓글 수":"창 안 댓글 "+nin+"건 (<"+UMIN.win+") → 이슈 전체");
+  notes.push((okd?"":"창 안 댓글 "+nin+"건 (<"+UMIN.win+") 이라 <b>이슈 전체 기준</b>. ")+"<b>다양성</b>: 원 하나 = 댓글 갈래 하나 (의미 공간에서 반경 0.45 안의 댓글 묶음, 원 중심 = 그 갈래 대표 댓글 자리), 원 넓이 = 그 갈래에 든 "+(okd?"지금 창 안 ":"")+"댓글 수, 점 = 이번 창에 댓글이 없는 갈래. 실효 갈래 수 = 똑같이 큰 갈래가 이만큼 있는 것과 같음 (몫 제곱합의 역수, 작은 잔가지는 거의 안 셈). 원은 댓글 1000개 표본 한 번에서 90% 를 덮은 중심 "+K+"개이고 지도 점 전부를 가장 가까운 중심에 붙인 것이라, 여기 숫자는 다양성 칸 숫자 (20회 평균) 와 조금 다를 수 있음. 덮지 않은 댓글 "+Math.round(100*un/Math.max(ids.length,1))+"%. 지도는 2차원으로 펼친 것이라 다른 갈래 원이 겹쳐 보일 수 있음"+(okd?". 창 안 댓글이 적으면 실효 갈래 수가 덜 안정함":""))}
+ else if(on["다양성"]){var okd=nin>=UMIN.win,allI=d.t.map(function(_,i){return i}),ids=okd?inl:allI;
   var cm=function(L){var mx=0,my=0;L.forEach(function(i){mx+=d.x[i];my+=d.y[i]});mx/=L.length;my/=L.length;var r=0;L.forEach(function(i){r+=Math.hypot(d.x[i]-mx,d.y[i]-my)});return {x:mx,y:my,r:r/L.length}};
   var cWn=cm(ids),cAl=cm(allI),mu=cAl.r>0?cWn.r/cAl.r:null,cp=P([cWn.x,cWn.y]);
   x.fillStyle=okd?"rgba(138,99,210,.20)":"rgba(150,148,140,.18)";x.strokeStyle=okd?"#6d44b8":"#6b7490";x.lineWidth=4;x.beginPath();x.arc(cp[0],cp[1],cWn.r*G.s,0,6.3);x.fill();x.stroke();
@@ -1287,17 +1317,19 @@ function uniCloudSvg(Wd,W,h){var sv=E("svg",{viewBox:"0 0 "+W+" "+h}),mx=Wd[0][1
 function cardWords(L,col){ // 카드 낱말: 비율 큰 순 6개, 글자 크기 = 비율 (제일 큰 것 18px, 비율에 비례해 줄임)
  L=L.slice().sort(function(a,b){return b[1]-a[1]}).slice(0,6);var mx=L.length?L[0][1]:1;
  return "<div style='color:"+col+"'>"+L.map(function(x){var f=Math.round(11+8*Math.sqrt(x[1]/mx));return "<div style='display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-weight:800;line-height:1.3;font-size:"+f+"px'><span>"+gEsc(x[0])+"</span><span>"+Math.round(100*x[1])+"%</span></div>"}).join("")+"</div>"}
+// 정서 지도 점 색 = 그 댓글이 가장 많이 놓인 히트맵 칸 (D164). 열 (쾌-불쾌) = 색상, 행 (각성) = 짙기. 히트맵 칸 왼쪽 위 칩과 같은 색
+function emoCell(j){var B=[[170,36,30],[118,58,158],[28,128,108],[38,88,168]],v=j%4,a=Math.floor(j/4),f=(3-a)*.2;return "rgb("+B[v].map(function(c){return Math.round(c+(255-c)*f)}).join(",")+")"}
 function emoCol(v){var S=[[-2,[127,29,18]],[-1,[216,128,107]],[0,[233,229,216]],[1,[122,166,214]],[2,[47,106,168]]];v=Math.max(-2,Math.min(2,v));for(var i=1;i<5;i++)if(v<=S[i][0]){var a=S[i-1],b=S[i],f=(v-a[0])/(b[0]-a[0]);return "rgb("+a[1].map(function(c,j){return Math.round(c+(b[1][j]-c)*f)}).join(",")+")"}}
 function tfSvg(k,kind){ // 시간 흐름 칸: 시기별 (댓글 수가 같은 5 토막) 낱말 + 비율. 요구 = 지도 점 표본의 요구 댓글, 정서 = LLM 이 읽은 표본 댓글
  var d=(D.cmap||{})[k],NB=5,W=TW,isE=kind==="e",pal=isE?"#b0433b":"#2f6f9f",mk=function(h){return E("svg",{viewBox:"0 0 "+W+" "+h,"class":"tfw"})},msg=function(t){var s=mk(40);s.appendChild(E("text",{x:TL+4,y:24,"font-size":15,style:"fill:#6b7490"},t));return s};
  if(!d||(isE&&!d.ee))return msg("지도 점 자료가 없어 시기별 낱말을 못 그림");
- var pts=[],i,j;if(isE)d.ee.i.forEach(function(q,jj){pts.push({t:d.t[q],j:jj})});else for(i=0;i<d.n;i++)pts.push({t:d.t[i],i:i,dm:d.dp[i+1]>d.dp[i]});
+ var pts=[],i,j;if(isE)d.ee.i.forEach(function(q,jj){pts.push({t:d.t[q],j:jj})});else{var OB=!!d.op,dv_=OB?d.ov:d.dv,dp_=OB?d.op:d.dp,dt_=OB?d.ot:d.dt;for(i=0;i<d.n;i++)pts.push({t:d.t[i],i:i,dm:dp_[i+1]>dp_[i]})} // D165: 지도 점 요구 목적어가 있으면 그것
  if(pts.length<NB*20)return msg("표본 댓글이 "+pts.length+"건뿐이라 시기별로 나누지 않음");
  pts.sort(function(a,b){return a.t-b.t});var o0=ts(d.o),fmt=function(m){var q=new Date(o0+m*6e4);return (q.getMonth()+1)+"/"+q.getDate()+" "+q.getHours()+"시"};
  var B=[],tot={},nT=0;for(var b=0;b<NB;b++){var sl=pts.slice(Math.floor(b*pts.length/NB),Math.floor((b+1)*pts.length/NB)),q={n:sl.length,t0:sl[0].t,t1:sl[sl.length-1].t,c:{},nw:0,cls:[0,0,0,0,0,0]};
-  sl.forEach(function(z){var ws;if(isE){var pv=d.ee.p[z.j];if(pv===null){q.cls[0]++;return}q.cls[Math.max(1,Math.min(4,Math.round(pv)+3))]++;ws=d.ee.w[z.j].map(function(x){return [x[0],x[1]]})}else{if(!z.dm)return;ws=[];var seen={};for(var kk=d.dp[z.i];kk<d.dp[z.i+1];kk++){var w_=d.dv[d.dt[kk]];if(!seen[w_]){seen[w_]=1;ws.push([w_,1])}}}
+  sl.forEach(function(z){var ws;if(isE){var pv=d.ee.p[z.j];if(pv===null){q.cls[0]++;return}q.cls[Math.max(1,Math.min(4,Math.round(pv)+3))]++;ws=d.ee.w[z.j].map(function(x){return [x[0],x[1]]})}else{if(!z.dm)return;ws=[];var seen={};for(var kk=dp_[z.i];kk<dp_[z.i+1];kk++){var w_=dv_[dt_[kk]];if(!seen[w_]){seen[w_]=1;ws.push([w_,1])}}}
    q.nw++;nT++;ws.forEach(function(x){q.c[x[0]]=(q.c[x[0]]||0)+x[1];tot[x[0]]=(tot[x[0]]||0)+x[1]})});B.push(q)}
- var MINW=isE?10:20,mxs=.01;B.forEach(function(q){q.words=[];if(q.nw<MINW)return;var o=[];for(var t in q.c){var a=q.c[t],bb=tot[t]-a;if(a<(isE?1:3))continue;var sc=Math.log((a+.5)/(q.nw-a+.5))-Math.log((bb+.5)/(nT-q.nw-bb+.5));o.push([t,sc,a/q.nw,a])}
+ var MINW=isE?10:(OB?10:20),mxs=.01;B.forEach(function(q){q.words=[];if(q.nw<MINW)return;var o=[];for(var t in q.c){var a=q.c[t],bb=tot[t]-a;if(a<(isE?1:3))continue;var sc=Math.log((a+.5)/(q.nw-a+.5))-Math.log((bb+.5)/(nT-q.nw-bb+.5));o.push([t,sc,a/q.nw,a])}
   o.sort(function(a,b){return b[1]-a[1]});var pos=o.filter(function(z){return z[1]>0}).slice(0,6);if(pos.length<5){var rest=o.filter(function(z){return z[1]<=0}).sort(function(a,b){return b[2]-a[2]});pos=pos.concat(rest.slice(0,5-pos.length))}q.words=pos;pos.forEach(function(z){if(z[2]>mxs)mxs=z[2]})});
  var h=236,s=mk(h),cw=(W-TL-TR)/NB,CC=["#e6e9f0","#7f1d12","#d8806b","#e9e5d8","#7aa6d6"],NM=["감정 없음","강한 부정","부정","중립","긍정"],mxsh=0;
  if(!isE)B.forEach(function(q){q.sh=q.nw/q.n;if(q.sh>mxsh)mxsh=q.sh});
@@ -1306,10 +1338,10 @@ function tfSvg(k,kind){ // 시간 흐름 칸: 시기별 (댓글 수가 같은 5 
   if(isE){var tot_=q.n,xx=px;q.cls.forEach(function(c,ci){var ww=pw*c/tot_;if(ww>0){var r=E("rect",{x:xx,y:24,width:ww,height:14,fill:CC[ci]}),tt=E("title",{});tt.textContent=NM[ci]+" "+c+"건 ("+Math.round(100*c/tot_)+"%)";r.appendChild(tt);s.appendChild(r);xx+=ww}});
    var ne=q.nw,neg=q.cls[1]+q.cls[2];s.appendChild(E("text",{x:px,y:54,"font-size":14,style:"fill:#2b3350"},"판정 "+q.n+"건 · 부정 "+(ne?Math.round(100*neg/ne):0)+"%"))}
   else{s.appendChild(E("rect",{x:px,y:24,width:pw,height:14,fill:"#eef0f7"}));s.appendChild(E("rect",{x:px,y:24,width:pw*Math.min(1,q.sh/Math.max(mxsh,1e-6)),height:14,fill:pal,opacity:.85}));
-   s.appendChild(E("text",{x:px,y:54,"font-size":14,style:"fill:#2b3350"},"요구 "+Math.round(100*q.sh)+"% ("+q.nw+" / "+q.n+"건)"))}
-  if(!q.words.length)s.appendChild(E("text",{x:px,y:84,"font-size":14,style:"fill:#6b7490"},(isE?"감정 댓글":"요구 댓글")+" "+q.nw+"건뿐이라 낱말 없음"));
+   s.appendChild(E("text",{x:px,y:54,"font-size":14,style:"fill:#2b3350"},(OB?"목적어 있는 요구 ":"요구 ")+Math.round(100*q.sh)+"% ("+q.nw+" / "+q.n+"건)"))}
+  if(!q.words.length)s.appendChild(E("text",{x:px,y:84,"font-size":14,style:"fill:#6b7490"},(isE?"감정 댓글":OB?"목적어 있는 요구 댓글":"요구 댓글")+" "+q.nw+"건뿐이라 낱말 없음"));
   q.words.forEach(function(z,r){var y=82+r*23,bw=pw*z[2]/mxs;s.appendChild(E("rect",{x:px,y:y-14,width:bw,height:19,fill:pal,opacity:.13}));var tx=E("text",{x:px+3,y:y,"font-size":15,style:"font-weight:800;fill:"+pal},z[0]),tt=E("title",{});tt.textContent=z[0]+" · "+(isE?"감정":"요구")+" 댓글 "+q.nw+"건 중 "+Math.round(100*z[2])+"% (가중 "+z[3].toFixed(1)+")";tx.appendChild(tt);s.appendChild(tx);s.appendChild(E("text",{x:px+pw-2,y:y,"text-anchor":"end","font-size":14,style:"fill:#4d556b"},Math.round(100*z[2])+"%"))})});
- s.appendChild(E("text",{x:TL+4,y:h-12,"font-size":14,style:"fill:#6b7490"},"열 = 댓글 수가 같은 시기 (왼쪽이 이른 때) · 낱말 옆 % = 그 시기 "+(isE?"감정":"요구")+" 댓글 중 그 낱말이 든 비율 · 낱말 = 다른 시기보다 두드러진 말"+(isE?" · 막대 = 판정 분포 (빨강 부정)":"")));return s}
+ s.appendChild(E("text",{x:TL+4,y:h-12,"font-size":14,style:"fill:#6b7490"},"열 = 댓글 수가 같은 시기 (왼쪽이 이른 때) · 낱말 옆 % = 그 시기 "+(isE?"감정":OB?"목적어 있는 요구":"요구")+" 댓글 중 그 낱말이 든 비율 · 낱말 = 다른 시기보다 두드러진 말"+(OB?" (요구 낱말 = 요구 문형 바로 앞 목적어)":"")+(isE?" · 막대 = 판정 분포 (빨강 부정)":"")));return s}
 function uniEmo(d,inw,rg,mn){ // 정서: 끌어 지정한 영역 · 시간 창 안 감정 댓글의 낱말, 비교 = 이슈의 나머지 감정 댓글 (표본 ~190건). 로그 승산비 (+.5), 영역 안 가중 개수 UMIN.ecnt 이상
  var E=d.ee,all=[],loc={},nl=0,sp=0;if(!E)return {err:"정서 자료 없음",n:0};
  E.i.forEach(function(i,j){if(E.p[j]===null)return;all.push(j);if(inw[i]&&d.x[i]>=rg.x0&&d.x[i]<=rg.x1&&d.y[i]>=rg.y0&&d.y[i]<=rg.y1){loc[j]=1;nl++;sp+=E.p[j]}});
@@ -1327,8 +1359,8 @@ function uniCards(d,w,nin){UNI.cloud.style.display="none";var ov=UNI.ov;if(!ov)r
   if(!q.u&&ki===0){var ol=H("div","");ol.style.cssText="position:absolute;left:"+x0+"px;top:"+y0+"px;width:"+(x1-x0)+"px;height:"+(y1-y0)+"px;border:1.5px dashed "+q.c+";border-radius:6px;opacity:.55";ov.appendChild(ol)}
   var BW=210,bx=x1+8;if(bx+BW>W-2)bx=x0-8-BW;if(bx<2)bx=Math.max(2,Math.min(W-BW-2,x0+6));
   var bxx=H("div","");bxx.style.cssText="position:absolute;left:"+bx+"px;top:"+y0+"px;width:"+BW+"px;background:rgba(255,255,255,.86);border:1.5px solid "+q.c+";border-radius:8px;padding:4px 7px 5px;box-shadow:0 2px 8px rgba(30,40,70,.18);line-height:1.25";
-  var nm=isE?"정서":"요구",cm=isE?"감정":"요구";
-  if(R.err||!R.words.length){bxx.appendChild(H("div","",R.err?nm+" 판정 댓글 "+(R.n==null?0:R.n)+"건뿐이라 낱말 없음 (영역 · 창을 넓혀 보세요)":"두드러진 낱말 없음")).style.cssText="font-size:11.5px;color:#6b7490"}
+  var nm=isE?"정서":"요구",cm=isE?"감정":R.ob?"목적어 있는 요구":"요구";
+  if(R.err||!R.words.length){bxx.appendChild(H("div","",R.err?(R.ob?"목적어 있는 요구 댓글 ":nm+" 판정 댓글 ")+(R.n==null?0:R.n)+"건뿐이라 낱말 없음 (영역 · 창을 넓혀 보세요)":"두드러진 낱말 없음")).style.cssText="font-size:11.5px;color:#6b7490"}
   else{bxx.appendChild(HI("","<b style='color:"+q.c+";font-size:12px'>"+nm+" 낱말</b> <span style='color:#5d667e;font-size:11px'>"+cm+" 댓글 "+R.n+"건"+(isE?" · 평균 극성 "+(R.mean>0?"+":"")+R.mean.toFixed(1):"")+"</span>"));var shr=function(x){return isE?x[3]:x[1]},mx=Math.max.apply(0,R.words.map(shr)),wd=H("div","");R.words.slice(0,10).forEach(function(x){var e=H("span","",x[0]+" "+Math.round(100*shr(x))+"%");e.style.cssText="display:inline-block;margin:0 6px 0 0;font-weight:800;color:"+q.c+";font-size:"+Math.round(11+8*Math.pow(shr(x)/mx,.8))+"px";wd.appendChild(e)});bxx.appendChild(wd)}
   ov.appendChild(bxx);var bh=bxx.offsetHeight,ty=Math.max(2,Math.min(Hh-bh-2,y0));placed.forEach(function(o){if(!(bx+BW<o[0]||o[0]+BW<bx||ty+bh<o[1]||o[1]+o[2]<ty))ty=o[1]+o[2]+4});ty=Math.max(2,Math.min(Hh-bh-2,ty));bxx.style.top=ty+"px";placed.push([bx,ty,bh])})})}
 function vUni(m){
@@ -1340,16 +1372,16 @@ function vUni(m){
  c0.appendChild(H("p","small","기사 "+I.n+"건 · 점 = 댓글 (최대 12,000개 표본), 지도 위치는 댓글 뜻 (임베딩) 이라 주제 지도이다. 아래 칸을 눌러 지도에 겹쳐 본다. 지도 위를 끌어 영역을 지정하면 그 영역의 요구 낱말이 나온다."));
  // 지표 칸: 옛 ② 점수판 칸 모양 그대로 (그림 · 큰 숫자 · 순위), 눌러서 지도에 켜고 끔
  var td={};tileData(k).forEach(function(x){td[x[0]]=x.slice()});
- var gv=I.vals["갈등 대표"],gauge=H("div","");gauge.style.cssText="height:10px;border-radius:5px;background:#eef0f7;margin-top:8px;overflow:hidden";var gf=H("div","");gf.style.cssText="height:100%;width:"+(gv==null?0:Math.round(gv*100))+"%;background:#c24d39";gauge.appendChild(gf);
+ var gv=I.vals["갈등 대표"],gauge=conGauge(gv);
  var circ=rxBar(k),mv=rxTot(k),rk=Object.keys(D.cmap).map(function(q){return [q,rxTot(q)]}).sort(function(a,b){return b[1]-a[1]}).map(function(z){return z[0]}).indexOf(k)+1;
  var rnk=H("div","","이슈 "+Object.keys(D.cmap).length+"개 중 "+rk+"위 (큰 순)"+(rxCap(k)?" · 상한 이슈는 하한값":""));rnk.style.cssText="font-size:12px;color:#6b7490;margin-top:4px";circ.appendChild(rnk);
  var TS=[
   {key:null,x:td["참여도"],t:"이슈 생애",note:"지도에 안 겹침 (아래 줄)"},
-  {key:"갈등",x:["갈등","","갈등 "+(gv==null?"-":Math.round(gv*100)+"%"),"","이웃 공감 · 비공감이 비슷한 정도",gauge,null,null],note:"켜면 지도: 점 색 · 배경"},
+  {key:"갈등",x:["갈등","","갈등 "+conRatio(gv),"","비슷한 댓글끼리 공감 · 비공감이 반반인 정도 (100% = 반반, 0% = 한쪽뿐)",gauge,null,null],note:"켜면 지도: 점 색 · 배경"},
   {key:"반응",x:["반응 크기","",rxFmt(mv)+(rxCap(k)?"+":""),"건","댓글 + 공감 + 비공감 (독자 행동 수)"+(rxCap(k)?" · 댓글 12,000개 상한, 하한값":""),circ,null,null],note:"켜면 지도: 점 크기 (댓글당 반응)"},
-  {key:"다양성",x:td["다양성"],note:"켜면 지도: 퍼짐 원"},
+  {key:"다양성",x:td["다양성"],note:"켜면 지도: 갈래마다 원"},
   {key:"화제 이동",x:td["화제 이동"],note:"켜면 지도: 이동 화살표"},
-  {key:"정서",x:td["정서"],note:"켜면 지도: 감정 판정 댓글 (고리) · 영역의 정서 낱말"},
+  {key:"정서",x:td["정서"],note:"켜면 지도: 점 색 = 그 댓글의 정서 칸 (칸 왼쪽 위 점과 같은 색) · 영역의 정서 낱말"},
   {key:"요구",x:td["요구"],note:"켜면 지도: 누른 지점의 낱말"}
   ].filter(function(z){return z.x});
  TS.forEach(function(z){if(z.x[0]==="이슈 생애"||z.key===null){}});
@@ -1383,8 +1415,8 @@ function vUni(m){
   var rr=oc.getBoundingClientRect(),sc=G.W/rr.width,mx=(ev.clientX-rr.left)*sc,my=(ev.clientY-rr.top)*sc,bi=-1,bd=100,i;if(!d._em){d._em={};if(d.ee)d.ee.i.forEach(function(q,jj){d._em[q]=jj})}
   for(i=0;i<d.n;i++){if(!w.inw[i])continue;var dx=G.sx(d.x[i])-mx,dy=G.sy(d.y[i])-my,dd=dx*dx+dy*dy-(d._em[i]!=null?30:0);if(dd<bd){bd=dd;bi=i}}
   if(bi<0){tip.style.display="none";return}var jj=d._em[bi],pv=jj!=null?d.ee.p[jj]:undefined,html;
-  if(jj==null)html="<b>추정</b> 극성 "+(d.pl[bi]/10).toFixed(1)+" · 감정 있을 확률 "+d.pe[bi]+"% <span style='color:#6b7490'>(판정 댓글로 학습한 모델)</span>";
-  else if(pv===null)html="<b>LLM 판정</b>: 감정 없음";else html="<b>LLM 판정</b> 극성 "+(pv>0?"+":"")+pv+" · "+gEsc(d.ee.w[jj].map(function(z){return z[0]}).join(" · "));
+  if(jj==null){var HL0=(D.issues[SEL]||{}).emo_heat,ce=d.ec?d.ec[bi]:-1;html=ce>=0?"<span style='display:inline-block;width:10px;height:10px;border-radius:50%;background:"+emoCell(ce)+";margin-right:5px'></span><b>추정 칸</b> "+gEsc(HL0&&HL0.lab?HL0.lab[ce].join(" · "):"-")+" <span style='color:#6b7490'>(그 칸 확률 "+d.ecp[bi]+"% · 판정 댓글로 학습한 모델, 칸 비율은 히트맵에 맞춤)</span>":"LLM 감정 판정 표본 밖 <span style='color:#6b7490'>· 모델 추정 극성 "+(d.pl[bi]/10).toFixed(1)+"</span>"}
+  else if(pv===null)html="<b>LLM 판정</b>: 감정 없음";else{var cj=d.ee.c?d.ee.c[jj]:-1,HL=(D.issues[SEL]||{}).emo_heat,cn=cj>=0&&HL&&HL.lab?HL.lab[cj].join(" · "):"";html=(cj>=0?"<span style='display:inline-block;width:10px;height:10px;border-radius:50%;background:"+emoCell(cj)+";margin-right:5px'></span><b>칸</b> "+gEsc(cn||"-")+" · ":"<b>배치 안 된 낱말</b> · ")+gEsc(d.ee.w[jj].map(function(z){return z[0]}).join(" · "))+" <span style='color:#6b7490'>(극성 "+(pv>0?"+":"")+pv+")</span>"}
   tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.min(mx+14,G.W-270)+"px";tip.style.top=(my+14)+"px"});
  oc.addEventListener("mouseleave",function(){tip.style.display="none"});
  oc.addEventListener("mousedown",function(ev){var rr=oc.getBoundingClientRect();ds={x:ev.clientX-rr.left,y:ev.clientY-rr.top,rr:rr};ev.preventDefault()});

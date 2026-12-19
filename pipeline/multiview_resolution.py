@@ -131,7 +131,7 @@ def main():
             Rt = float(1 - np.mean(se2) / np.mean(var)) if var else None; G = np.sqrt(max(Rt, 0) / (1 - Rt)) if Rt is not None and Rt < 1 else None
             st = None if G is None else float((4 * G + 1) / 3)
             out["res"][P][W] = dict(Rt=Rt, strata=st, n_win=int(sum(len(v) for v in per.values())), passed=bool(Rt is not None and Rt >= GATE["rel"] and st is not None and st >= GATE["strata"]))
-            print(f"{P} W {W}: R_t {"-" if Rt is None else round(Rt, 2)} · 층 {st if st is None else round(st, 2)} · 창 {out['res'][P][W]['n_win']}", flush=True)
+            print(f"{P} W {W}: R_t {'-' if Rt is None else round(Rt, 2)} · 층 {st if st is None else round(st, 2)} · 창 {out['res'][P][W]['n_win']}", flush=True)
             if W == 24:   # 위아래 사례
                 cs = {}
                 for T, vals in per.items():

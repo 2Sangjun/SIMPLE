@@ -190,6 +190,18 @@ _c["cm_div"].update(concept="같은 기사 아래 댓글들이 서로 얼마나 
 _c["art_gap"]["say"]["탐색"] = "임베딩 거리라 원 논문의 분류와 다름 - 쟁점끼리 견주기만"
 BY = {m["id"]: m for m in MEASURES}
 
+# ---------- 직접 센 값 카드 (12/10) - validate.py 등급을 거치지 않음 (MEASURES 밖) ----------
+# 반응 크기 = 이슈의 독자 행동 수. 표본 추정이 아니라 수집한 값을 더한 것이라 신뢰도 · 변별 · 강건성 검사 대상이 아님.
+# 등급 대신 한계를 카드에 적음. validate 에 넣으면 독자 인기 (att_public) 와 ρ≈.96 으로 겹쳐 '다른 축과 겹침' 이 나올 것 (사용자 결정 12/10: 카드만).
+DIRECT = [dict(id="rx_size", axis="반응 크기", name="반응 크기 (독자 행동 수)", level="쟁점", kind="direct",
+    concept="이슈 하나에 독자가 한 행동의 총량 - 댓글 + 공감 + 비공감", not_="댓글당 평균 반응 (지도 점 크기) 이 아님 - 규모이지 밀도가 아님",
+    source=("선행 식 없음 - 수집한 독자 행동을 더한 값 (12/10 Undermind 확인: Ziegele 외 2014 는 답글을 부르는 요인 = 상호작용성 연구라 talk 카드 근거이고 반응 규모의 근거는 아님)", "기억"),
+    formula="이슈 지도 표본 댓글 수 + 그 댓글의 공감 수 합 + 비공감 수 합 (multiview_ui.html rxTot)",
+    params="손 값 없음. 댓글 12,000개 상한에 걸린 이슈 3개 (사전투표 · 부캉이 · 특검 재판) 는 하한값 ('+' 표시). 공감 · 비공감은 수집 시점 누적",
+    llm=False, human="해당 없음", time="move", robust=[], convergent=None,
+    grade="등급 없음 (직접 센 값 - 검사 대상 아님)",
+    say={"확정": "독자 행동 x 건 (댓글 + 공감 + 비공감)", "한계": "상한 이슈는 하한값 · 순위는 댓글 수와 ρ .96 (규모 지표)"})]
+
 # ---------- 이론 틀 (D62 · D63) - 등록은 pipeline/theories.py (고전 넷 + 사용자 이론, 가설 포함) ----------
 from theories import THEORY, THEORY_LOOSE
 for t in THEORY:

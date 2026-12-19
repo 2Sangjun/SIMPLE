@@ -1,0 +1,10 @@
+{
+  "name": "simple-worker",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "snapshot": "python ../pipeline/ui_snapshot.py public/index.html --public"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

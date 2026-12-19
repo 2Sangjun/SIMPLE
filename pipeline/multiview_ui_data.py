@@ -170,7 +170,9 @@ def build():
             sys.path.insert(0, os.path.join(ROOT, "pipeline"))
             import emotion_cb_issue as EI
             cwd_ = os.getcwd(); os.chdir(ROOT)
-            try: cr_ = EI.comment_rows()
+            try:
+                cr_ = EI.comment_rows()
+                import emotion_llm_heat as LH; CW_ = LH.place()   # D164 감정 낱말 → 4x4 칸 번호 (지도 점 색 = 히트맵 칸)
             finally: os.chdir(cwd_)
             pos_ = {}
             for k_, L_ in tx_.items():
@@ -183,16 +185,37 @@ def build():
                 if c_ is None: continue
                 cand_ = [j for j in pos_.get(k_, {}).get(" ".join(x_["text"].split())[:160], []) if (k_, j) not in used_]
                 if not cand_: continue
-                j_ = cand_[0]; used_.add((k_, j_)); e_ = c_.setdefault("ee", dict(i=[], p=[], w=[]))
+                j_ = cand_[0]; used_.add((k_, j_)); e_ = c_.setdefault("ee", dict(i=[], p=[], w=[], c=[]))
                 e_["i"].append(j_); e_["p"].append(None if r_["none"] else r_["pol"])
                 e_["w"].append([] if r_["none"] else [[t, round(v, 3)] for t, v in sorted(r_["w"].items(), key=lambda z: -z[1])])
+                cv_ = [0.0] * 16
+                if not r_["none"]:
+                    for t, v in r_["w"].items():
+                        if t in CW_: cv_[CW_[t]] += v
+                e_["c"].append(max(range(16), key=lambda j: cv_[j]) if max(cv_) > 0 else -1)   # 가장 큰 몫의 칸 (-1 = 감정 없음 · 배치 안 된 낱말뿐)
         except Exception as ex_:
             out["reasons"]["emo_map"] = "정서 지도 겹침 실패: %s" % ex_
+    if isinstance(out.get("cmap"), dict):   # D166 다양성 지도: 지도 점마다 갈래 번호 (dg, -1 = 덮지 않음) · 갈래 중심 점 번호 (dc) (multiview_div_map.py)
+        dm_, _ = rd(os.path.join(ROOT, "cache", "landscape", "multiview_div_map.json"), "D166 다양성 지도 (multiview_div_map.py)")
+        if isinstance(dm_, dict):
+            for k_, c_ in out["cmap"].items():
+                v_ = dm_.get(k_)
+                if v_ and len(v_["g"]) == c_.get("n"): c_["dc"] = v_["c"]; c_["dg"] = v_["g"]
+    if isinstance(out.get("cmap"), dict):   # D165 요구 지도 영역: 지도 점마다 요구 목적어 낱말 (ov 낱말 · op 시작 위치 · ot 번호, demand_object_map.py)
+        om_, _ = rd(os.path.join(ROOT, "cache", "landscape", "demand_object_map.json"), "D165 요구 목적어 지도 (demand_object_map.py)")
+        if isinstance(om_, dict):
+            for k_, c_ in out["cmap"].items():
+                v_ = om_.get(k_)
+                if v_ and len(v_["op"]) == c_.get("n", -1) + 1: c_["ov"] = v_["ov"]; c_["op"] = v_["op"]; c_["ot"] = v_["ot"]
     if isinstance(out.get("cmap"), dict):   # 정서 퍼뜨리기 (emotion_map_spread.py): 지도 점 전부의 추정 극성 (pl x10) · 감정 있을 확률 (pe %)
         es_, _ = rd(os.path.join(ROOT, "cache", "landscape", "emotion_map_est.json"), "정서 지도 퍼뜨리기 (emotion_map_spread.py)")
         if isinstance(es_, dict):
             for k_, c_ in out["cmap"].items():
                 if k_ in es_ and len(es_[k_]["pl"]) == c_["n"]: c_["pl"] = es_[k_]["pl"]; c_["pe"] = es_[k_]["pe"]
+        ce_, _ = rd(os.path.join(ROOT, "cache", "landscape", "emotion_map_cell.json"), "정서 칸 퍼뜨리기 (emotion_map_cell.py)")
+        if isinstance(ce_, dict):   # 지도 점 전부의 정서 칸 (ec, 이슈별 칸 몫 = 히트맵 칸 몫으로 맞춤) · 그 칸 확률 % (ecp) · 1 = LLM 판정 (ecs)
+            for k_, c_ in out["cmap"].items():
+                if k_ in ce_ and len(ce_[k_]["ec"]) == c_["n"]: c_["ec"] = ce_[k_]["ec"]; c_["ecp"] = ce_[k_]["ecp"]; c_["ecs"] = ce_[k_]["ecs"]
     put("issue_time", *rd(os.path.join(ROOT, "cache", "landscape", "multiview_issue_time.json"), "issue_time (D117)"))
     it, iss = out.get("issue_time"), out.get("issues")
     if isinstance(it, dict): balance_rows(it)
@@ -217,7 +240,23 @@ def build():
             r.setdefault("vals", {})["갈래 수"] = b.get("갈래수"); r["vals"]["반응 속도"] = b.get("지연중앙_h"); r["vals"]["반응 속도 n"] = b.get("n_지연"); r["branches"] = b.get("갈래")
     if isinstance(iss, dict):   # 12/06 정서 = KOTE 분류기 (emotion_kote.py, 범주 묶음 = emotion_cats.py) 범주 top1 · 있음 몫
         em, _ = rd(os.path.join(ROOT, "cache", "landscape", "emotion_issue.json"), "emotion_issue")
-        if em:
+        if em:   # D164 정서 히트맵 (승인 전 시안, KOTE): 쾌-불쾌 4 × 각성 4 칸 몫 (중립 열 뺌, 합 100%) · 16 이슈 평균 · 칸마다 큰 라벨 2개
+            from emotion_grid import GRID, COLS4
+            hm_ = {}
+            for k, e in em.items():
+                p_ = e["평균확률"]; c_ = [0.0] * 16; lb_ = [[] for _ in range(16)]
+                for l, (v, a) in GRID.items():
+                    if v in COLS4 and l in p_: j_ = (a - 1) * 4 + COLS4[v]; c_[j_] += p_[l]; lb_[j_].append((l.split("(")[0].split("/")[0], p_[l]))
+                t_ = sum(c_) or 1; hm_[k] = ([x / t_ for x in c_], [[l for l, _ in sorted(z, key=lambda q: -q[1])[:2]] for z in lb_], e["n"])
+            b_ = [sum(h[0][j] for h in hm_.values()) / len(hm_) for j in range(16)]
+            for k, (c_, lb_, n_) in hm_.items():
+                if k in iss: iss[k]["emo_heat"] = {"c": [round(x, 4) for x in c_], "b": [round(x, 4) for x in b_], "lab": lb_, "n": n_}
+            lh_, _ = rd(os.path.join(ROOT, "cache", "landscape", "emotion_llm_heat.json"), "D164 정서 히트맵 LLM 판 (emotion_llm_heat.py)")
+            if isinstance(lh_, dict) and "_base" in lh_:   # 12/19 개정안: 칸 값 = LLM 감정 낱말 손 배치 (화면 기본). KOTE 판은 emo_heat_kote 로 남김
+                for k, h_ in lh_.items():
+                    if k in iss and k != "_base":
+                        if "emo_heat" in iss[k]: iss[k]["emo_heat_kote"] = iss[k]["emo_heat"]
+                        iss[k]["emo_heat"] = {"c": h_["c"], "b": lh_["_base"]["c"], "lab": h_["lab"], "n": h_["n"], "src": "llm", "ratio": h_["배수"], "sig": h_["갈림"]}
             from emotion_cats import EMO_CATS, EMO_ETC, CAT2NAME
             MC = [c for c in EMO_CATS if c["main"]]
             den = {k: max(1 - (e.get("범주_top1") or {}).get("anger", 0.0), 1e-6) for k, e in em.items()}
@@ -296,13 +335,16 @@ def build():
                 if k in tc:
                     r.setdefault("vals", {})["파급력 주제 수"] = tc[k]; r.setdefault("ci", {})["파급력 주제 수"] = None; r.setdefault("rank", {})["파급력 주제 수"] = o.index(k) + 1
     if isinstance(iss, dict):   # D161 화제 이동 (초과 이동 + p, multiview_issue_drift.json) · D162 이슈 단위 갈등 대표 (multiview_issue_conflict.json 의 A), 이슈 전체 값 + 순위
-        for fn, lab, key, why in (("multiview_issue_drift.json", "화제 이동", "excess", "D161 화제 이동"), ("multiview_issue_conflict.json", "갈등 대표", "A", "D162 갈등 대표"), ("multiview_issue_shape.json", "다양성", "pair", "다양성 후보 (임베딩 모양)")):
+        for fn, lab, key, why in (("multiview_issue_drift.json", "화제 이동", "excess", "D161 화제 이동"), ("multiview_issue_conflict.json", "갈등 대표", "A", "D162 갈등 대표"), ("multiview_issue_shape.json", "다양성 쌍거리", "pair", "다양성 보조 (댓글 쌍거리, D158)"), ("multiview_div_map.json", "다양성", "q2", "D166 개정 다양성 = 실효 갈래 수")):
             dd, _ = rd(os.path.join(ROOT, "cache", "landscape", fn), why)
             if not isinstance(dd, dict): continue
+            if lab == "다양성":   # D166 개정 (12/19): 실효 갈래 수 (Hill q=2) 1000 x 20회 평균 ± sd, 전체 갈래 수 (중심 개수) 보조 (multiview_div_map.py, 댓글 1000 미만 이슈는 값 없음)
+                dd = {k: {"q2": v["q2"], "sd": v["q2_sd"], "K": v["K"]} for k, v in dd.items() if v.get("q2") is not None}
             xs = {k: v[key] for k, v in dd.items() if k in iss and (lab != "화제 이동" or v["p"] < .05)}   # p>=.05 는 '이동 없음' (값 없음)
             o = sorted(xs, key=lambda k: -xs[k])
             for k, r in iss.items():
                 r.setdefault("vals", {})[lab] = xs.get(k); r.setdefault("ci", {})[lab] = None; r.setdefault("rank", {})[lab] = o.index(k) + 1 if k in xs else None
+                if lab == "다양성": r["div_sd"] = (dd.get(k) or {}).get("sd"); r["div_all"] = (dd.get(k) or {}).get("K")
                 if lab == "화제 이동": r["drift_p"] = (dd.get(k) or {}).get("p"); r["drift_excess"] = (dd.get(k) or {}).get("excess")
         dr_, _ = rd(os.path.join(ROOT, "cache", "landscape", "multiview_issue_drift_dir.json"), "화제 이동 방향 낱말 (탐색)")
         if isinstance(dr_, dict):   # 이동 p<.05 이슈만, 출발 · 도착 낱말은 서술일 뿐 검정 아님
@@ -311,15 +353,18 @@ def build():
                 if v_ and (r.get("vals") or {}).get("화제 이동") is not None:
                     r["drift_dir"] = {"fr": [w[0] for w in v_["fr"][:4]], "to": [w[0] for w in v_["to"][:4]], "start": v_.get("start"), "end": v_.get("end")}
     if isinstance(iss, dict):   # 요구 워드 클라우드 (demand_cloud.py, 탐색): 이슈 대 나머지 로그 승산비 상위 낱말, 분류 없음
-        dc_, _ = rd(os.path.join(ROOT, "cache", "landscape", "demand_cloud.json"), "요구 워드 클라우드 (탐색)")
+        OBJ_ = os.path.exists(os.path.join(ROOT, "cache", "landscape", "demand_object.json"))   # D165 (12/19 승인): 목적어 구름 (demand_object.py), 없으면 옛 구름
+        dc_, _ = rd(os.path.join(ROOT, "cache", "landscape", "demand_object.json" if OBJ_ else "demand_cloud.json"), "D165 요구 목적어 구름" if OBJ_ else "요구 워드 클라우드 (탐색)")
         if isinstance(dc_, dict):
             for k, r in iss.items():
                 v_ = dc_.get(k)
-                if v_: r["demand_words"] = v_["낱말"]; r["demand_n"] = v_["요구댓글"]
-        df_, _ = rd(os.path.join(ROOT, "cache", "landscape", "demand_cloud_df.json"), "요구 낱말 빈도표 (닮은 이슈)")
+                if v_:
+                    r["demand_words"] = [] if v_.get("구름없음") else v_["낱말"]; r["demand_n"] = v_["요구댓글"]
+                    if OBJ_: r["demand_obj"] = {"n": v_["목적어댓글"], "share": v_["몫"], "none": bool(v_.get("구름없음"))}
+        df_, _ = rd(os.path.join(ROOT, "cache", "landscape", "demand_object_df.json" if OBJ_ else "demand_cloud_df.json"), "요구 낱말 빈도표 (닮은 이슈)")
         if isinstance(df_, dict):   # 이슈별 낱말 분포 사이 Jensen-Shannon 거리 (log2, 0~1), 가장 가까운 3 이슈를 카드에 (서술용, 검정 아님)
             import numpy as _np
-            ks_ = [k for k in df_ if k in iss]; V_ = sorted({w for k in ks_ for w in df_[k]}); ix_ = {w: i for i, w in enumerate(V_)}
+            ks_ = [k for k in df_ if k in iss and df_[k] and not (iss[k].get("demand_obj") or {}).get("none")]; V_ = sorted({w for k in ks_ for w in df_[k]}); ix_ = {w: i for i, w in enumerate(V_)}
             M_ = _np.zeros((len(ks_), len(V_)))
             for i, k in enumerate(ks_):
                 for w, v in df_[k].items(): M_[i, ix_[w]] = v
@@ -331,8 +376,9 @@ def build():
                 for w in df_[k]: nis_[w] = nis_.get(w, 0) + 1
             com_ = {w for w, c_ in nis_.items() if c_ >= _np.ceil(len(ks_) * 2 / 3)}
             for k in ks_:
-                n_ = (iss[k].get("demand_n") or 0)
+                n_ = int(iss[k].get("demand_n") or 0)
                 if not n_: continue
+                if not com_: continue   # 공통 낱말이 없으면 (목적어 구름은 이슈마다 달라 대개 없음) 나누지 않고 구름 하나로
                 iss[k]["demand_com"] = sorted(([w, v / n_] for w, v in df_[k].items() if w in com_), key=lambda z: -z[1])[:6]
                 iss[k]["demand_uni"] = [[x[0], x[2] / n_] for x in iss[k].get("demand_words", []) if x[0] not in com_][:6]
             for i, k in enumerate(ks_):

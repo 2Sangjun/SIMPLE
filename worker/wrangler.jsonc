@@ -1,0 +1,14 @@
+{
+  "name": "simple",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // 정적 화면 = public/index.html (공개용 스냅숏: 수치 · 지도 점 · 시계열 · 낱말 비율만, 댓글 원문 · 기사 제목 없음).
+  // 동적 경로 (/api/*) 는 src/index.js 가 먼저 받는다.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+  // R2 에 지표 자료를 올려 /api/data/* 로 줄 때: 버킷을 만든 뒤 아래 주석을 푼다.
+  // "r2_buckets": [{ "binding": "DATA", "bucket_name": "simple-data" }]
+}

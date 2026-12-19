@@ -22,10 +22,10 @@ Quantitative indicators of how an issue affects society and people are limited. 
 | Issue life | When does it break, how long does it last | Peak and fading speed from daily article and comment counts | Metadata |
 | Conflict | How split are the reactions | How evenly likes and dislikes balance among neighbouring comments | Meaning + metadata |
 | Reaction size | How strongly do people react | Likes plus dislikes per comment | Metadata |
-| Diversity | How mixed is the conversation | How far apart comments are in meaning | Meaning |
+| Diversity | How mixed is the conversation | How many distinct threads comments split into by meaning (effective number of clusters) | Meaning |
 | Topic drift | Where does the conversation move | Distance the meaning centre of comments travels over time | Meaning |
-| Emotion | Which emotions are carried | Most frequent emotion words in emotional comments | Text reading (LLM) |
-| Demand | What do people ask for | Most frequent words in demand sentences ("should ...") | Text reading (demand patterns) |
+| Emotion | Which emotions are carried | Share of emotions in a 4 × 4 valence × arousal grid (vs. the 16-issue mean) | Text reading (LLM) |
+| Demand | What do people ask for | What demand sentences ("should ...") ask for (object words) | Text reading (demand patterns) |
 
 Views are never merged into one score. Meaning comes from embeddings (bge-m3); metadata from time, likes, dislikes and the article a comment sits under; text reading from an LLM and demand-pattern words.
 
@@ -106,6 +106,15 @@ Without a body, only the title is embedded. Title-based values are labelled in e
 | [`adapters/`](adapters/) | Template for turning your data into the input contract |
 | [`examples/`](examples/) | Synthetic sample input generator |
 | [`docs/`](docs/) | Input contract, design ledger, method documents |
+| [`worker/`](worker/) | Cloudflare Workers setup that serves the public demo |
+
+## Deploying the public demo (Cloudflare Workers)
+
+The demo is served by the Cloudflare Worker in [`worker/`](worker/), which serves `worker/public/index.html` (a public snapshot) as a static file. `/api/health` reports status; `/api/data/*` serves indicator data from R2 (optional, see the R2 comment in `wrangler.jsonc`).
+
+1. Build the snapshot (where the real data lives): `python pipeline/ui_snapshot.py worker/public/index.html --public`. `--public` drops comment text, article titles and links, keeping numbers, map points, time series and word shares. Check that the data may be published first.
+2. Run locally: `cd worker && npm install && npx wrangler dev` → http://localhost:8787
+3. Deploy: `npx wrangler login`, then `npx wrangler deploy`. Or connect this repo in Cloudflare Workers Builds with root directory `worker`, so every push to `main` deploys.
 
 ## License
 
